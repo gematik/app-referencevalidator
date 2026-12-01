@@ -24,6 +24,7 @@
  */
 package de.gematik.refv.lib.fhir_context.entity;
 
+import de.gematik.refv.lib.validation.entity.ProfileCanonical;
 import de.gematik.refv.lib.valmodule.entity.ValidationModule;
 import de.gematik.refv.valmodule.api.entity.MessageTransformation;
 import de.gematik.refv.valmodule.api.entity.PackageGroup;
@@ -58,6 +59,20 @@ class ValidationModuleIndexTest {
     // profile of a foreign canonical base: not defined
     Assertions.assertFalse(
         index.isProfileDefined("http://other.org/fhir/StructureDefinition/Other"));
+  }
+
+  @Test
+  void exposesProfilePolicyAndRoutingQueries() {
+    final var groups = Map.of("g1", new PackageGroup(List.of("a-1.0.tgz"), null));
+    final var index = indexFor(config(groups, Map.of("fam", familyWithOpenEnded())));
+    final var supported = ProfileCanonical.fromCanonical(BASE + "/MyProfile|1.0");
+    final var unsupported = ProfileCanonical.fromCanonical(BASE + "/MyProfile|9.0");
+
+    Assertions.assertTrue(index.errorOnUnknownProfile());
+    Assertions.assertTrue(index.isProfileVersionDefined(supported));
+    Assertions.assertFalse(index.isProfileVersionDefined(unsupported));
+    Assertions.assertEquals(supported, index.resolveRoutingVersion(supported).orElseThrow());
+    Assertions.assertTrue(index.resolveRoutingVersion(unsupported).isEmpty());
   }
 
   @DisplayName(
@@ -396,9 +411,9 @@ class ValidationModuleIndexTest {
   }
 
   @DisplayName(
-      "Given a family without a default version, when resolving a versionless canonical, then an empty result is returned")
+      "Given a family with one declared version and no default, when resolving a versionless canonical, then the sole version is used")
   @Test
-  void expectVersionlessCanonicalEmptyWithoutDefaultVersion() {
+  void expectVersionlessCanonicalUsesTheOnlyVersionWithoutDefaultVersion() {
     final var groups = Map.of("g1", new PackageGroup(List.of("a-1.0.tgz"), null));
     final var periods =
         new ProfileVersion(
@@ -410,7 +425,9 @@ class ValidationModuleIndexTest {
             Map.of("1.0", periods),
             Map.of("MyProfile", new ProfileDefinition(null, null)));
     final var index = indexFor(config(groups, Map.of("fam", family)));
-    Assertions.assertTrue(index.findProfileVersion(BASE + "/MyProfile", null).isEmpty());
+    Assertions.assertTrue(index.findProfileVersion(BASE + "/MyProfile", null).isPresent());
+    Assertions.assertEquals(
+        List.of("a-1.0.tgz"), index.getFallbackPackages(BASE + "/MyProfile", null));
     // explicit version still works
     Assertions.assertTrue(index.findProfileVersion(BASE + "/MyProfile", "1.0").isPresent());
   }
@@ -488,7 +505,7 @@ class ValidationModuleIndexTest {
   }
 
   @DisplayName(
-      "Given a family without a default version, when created, then the index builds and only explicit versions resolve")
+      "Given a family without a default version, when created, then a sole version is also used for versionless canonicals")
   @Test
   void expectFamilyWithoutDefaultVersionLoads() {
     final var groups = Map.of("g1", new PackageGroup(List.of("a-1.0.tgz"), null));
@@ -503,10 +520,11 @@ class ValidationModuleIndexTest {
             Map.of("MyProfile", new ProfileDefinition(null, null)));
     final var index = indexFor(config(groups, Map.of("fam", family)));
 
-    // versionless canonical cannot be served — no default to fall back to
-    Assertions.assertTrue(index.findProfileVersion(BASE + "/MyProfile", null).isEmpty());
-    Assertions.assertTrue(index.getFallbackPackages(BASE + "/MyProfile", null).isEmpty());
-    // explicit version still resolves, both exact and via prefix fallback
+    // The sole declared version acts as an implicit default.
+    Assertions.assertTrue(index.findProfileVersion(BASE + "/MyProfile", null).isPresent());
+    Assertions.assertEquals(
+        List.of("a-1.0.tgz"), index.getFallbackPackages(BASE + "/MyProfile", null));
+    // Explicit version still resolves, both exact and via prefix fallback.
     Assertions.assertTrue(index.findProfileVersion(BASE + "/MyProfile", "1.0").isPresent());
     Assertions.assertTrue(index.findProfileVersion(BASE + "/Undeclared", "1.0").isPresent());
     Assertions.assertEquals(

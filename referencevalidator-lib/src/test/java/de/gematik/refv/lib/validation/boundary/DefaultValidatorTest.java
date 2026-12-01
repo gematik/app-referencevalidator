@@ -97,4 +97,21 @@ class DefaultValidatorTest {
       verify(context, never()).close();
     }
   }
+
+  @Test
+  void selectedPackageGroupIsPassedToTheValidationContext() {
+    var context = mock(ValidationContext.class);
+    var resource = FhirResource.fromJson("{\"resourceType\":\"Patient\"}");
+    var options = ValidationOptions.defaultConfiguration().withSelectedPackageGroup("selected");
+    var expected =
+        ValidationResult.forMessage(
+            IssueSeverity.INFORMATION, MessageId.VALIDATION_ERROR.getCode(), "valid");
+    when(context.validate(resource, List.of(), "selected")).thenReturn(expected);
+
+    try (var validator = ValidatorFactory.withValidationContext(context)) {
+      assertEquals(expected, validator.validate(new ValidationRequest(resource), options));
+      verify(context).validate(resource, List.of(), "selected");
+      verify(context, never()).validate(resource, List.of());
+    }
+  }
 }

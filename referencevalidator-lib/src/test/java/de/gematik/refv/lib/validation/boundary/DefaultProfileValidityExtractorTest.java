@@ -158,17 +158,15 @@ class DefaultProfileValidityExtractorTest {
   @DisplayName(
       "Given an unsupported version and strict policy, when extracting, then a profile error is thrown")
   @Test
-  void rejectUnsupportedProfileVersionWhenModuleRequiresKnownProfiles() {
+  void retainUnsupportedProfileVersionUntilContextAvailabilityIsChecked() {
     final var index = indexSupporting(true);
     final var resource = patientWithProfile(BASE + "/MyProfile|2.0");
-    final var release = FhirRelease.asR4();
-    final var options = ValidationOptions.defaultConfiguration();
-    final var exception =
-        Assertions.assertThrows(
-            ParsingException.class,
-            () -> extractor.extractProfileValidity(resource, release, options, index));
-    Assertions.assertTrue(
-        exception.getMessage().contains("The profile specified in the resource is not supported"));
+    final var validity =
+        extractor.extractProfileValidity(
+            resource, FhirRelease.asR4(), ValidationOptions.defaultConfiguration(), index);
+    Assertions.assertEquals(
+        ProfileCanonical.fromCanonical(BASE + "/MyProfile|2.0"), validity.profileCanonical());
+    Assertions.assertTrue(validity.validityDate().isEmpty());
   }
 
   @DisplayName(
@@ -183,23 +181,27 @@ class DefaultProfileValidityExtractorTest {
     final var selector = new ValidationPackageSelector(indexSupporting(false));
     final var resource = patientWithProfile(canonical);
     final var packages =
-        selector.getPackagesForResource(
-            resource, FhirRelease.asR4(), ValidationOptions.defaultConfiguration());
+        selector
+            .selectForResource(
+                resource, FhirRelease.asR4(), ValidationOptions.defaultConfiguration())
+            .packages();
     Assertions.assertTrue(packages.isEmpty());
   }
 
   @DisplayName(
       "Given a resource with an unsupported profile, when extracting, then a ParsingException is thrown")
   @Test
-  void expectUnsupportedProfileThrows() {
+  void retainUnmappedProfileUntilContextAvailabilityIsChecked() {
     final var index = indexSupporting();
-    final var resource =
-        patientWithProfile("http://another-example.org/fhir/StructureDefinition/Unsupported|1.0");
-    final var release = FhirRelease.asR4();
-    final var options = ValidationOptions.defaultConfiguration();
-    Assertions.assertThrows(
-        ParsingException.class,
-        () -> extractor.extractProfileValidity(resource, release, options, index));
+    final var profile = "http://another-example.org/fhir/StructureDefinition/Unsupported|1.0";
+    final var validity =
+        extractor.extractProfileValidity(
+            patientWithProfile(profile),
+            FhirRelease.asR4(),
+            ValidationOptions.defaultConfiguration(),
+            index);
+    Assertions.assertEquals(ProfileCanonical.fromCanonical(profile), validity.profileCanonical());
+    Assertions.assertTrue(validity.validityDate().isEmpty());
   }
 
   @DisplayName("Given an invalid FHIR resource, when extracting, then a ParsingException is thrown")

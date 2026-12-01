@@ -37,11 +37,12 @@ import org.jspecify.annotations.Nullable;
  *
  * @param canonicalBase the base URL against which profile names are resolved (a profile's full URL
  *     is {@code canonicalBase + "/" + profileName})
- * @param defaultVersion the version to use when a canonical carries no {@code |version} part;
- *     always declared explicitly, never guessed. May be null if the family does not support
- *     versionless canonicals
+ * @param defaultVersion the version to use when a canonical carries no {@code |version} part. When
+ *     absent, a family with one declared version uses that version; a family with multiple numeric
+ *     semantic versions uses the highest one.
  * @param versions the supported versions and their package-group timelines, keyed by the version
- *     string as it appears in canonicals
+ *     string as it appears in canonicals. A canonical version {@code X.Y.Z} may use a declared
+ *     {@code X.Y} version for package-group routing without changing the requested canonical.
  * @param profiles the profiles of this family, keyed by profile name, with their optional validity
  *     date sources
  */

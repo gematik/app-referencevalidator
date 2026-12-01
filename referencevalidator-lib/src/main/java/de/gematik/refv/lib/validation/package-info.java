@@ -70,9 +70,9 @@
 ///   accepts JSON and XML resources for the supplied FHIR release.
 /// - R3.2 When a resource declares exactly one top-level profile, the BC shall select that profile
 ///   as the resource profile, retaining its canonical and any declared version.
-/// - R3.3 When a Bundle or Parameters resource has no top-level profile, the BC shall inspect only
-///   its first resource-bearing entry or parameter and select that resource's first profile when
-///   present.
+/// - R3.3 The BC shall derive the package-selection profile only from the main resource's top-level
+///   `meta.profile`; it shall never use an embedded profile as a fallback for a profileless Bundle
+///   or Parameters resource.
 /// - R3.4 If no resource profile can be found, then the BC shall report a profile-extraction
 ///   failure even when validation options supply an explicit profile override.
 /// - R3.5 If a resource declares multiple top-level profiles, then the BC shall report a
@@ -81,31 +81,36 @@
 ///   then the BC shall report a profile-extraction failure before applying any profile override.
 /// - R3.7 When an explicit profile override is supplied and resource-profile checks succeed, the BC
 ///   shall select the override instead of the resource profile.
-/// - R3.8 If the selected profile canonical or version is unsupported, then the BC shall report a
-///   profile-extraction failure when the module's `errorOnUnknownProfile` policy is enabled;
-///   otherwise it shall retain the canonical and continue without selecting module packages.
+/// - R3.8 If the selected profile canonical or version has no module package mapping, then the BC
+///   shall retain the canonical and select no module packages. The FHIR context shall decide
+///   whether the definition is available and apply `errorOnUnknownProfile`.
 /// - R3.9 If the resource cannot be parsed or its profile cannot be resolved, then the BC shall
 ///   report a profile-extraction failure retaining the underlying cause.
 /// - R3.10 If a required resource, FHIR release, validation options, or module index is absent,
 ///   then the BC shall reject the profile-extraction request.
 /// - R3.11 When an unsupported profile is retained under the warning policy, the BC shall report
 ///   that module-specific profile validation was not applied.
-/// - R3.12 When a resource requests a numeric `X.Y` profile version and the module declares
-///   matching `X.Y.Z` versions, the BC shall prefer the exact version when declared; otherwise it
-///   shall resolve to the highest declared patch version.
+/// - R3.12 For a versionless canonical, the BC shall prefer `defaultVersion`; if absent, it shall
+///   use the sole declared family version or the highest numeric semantic version. For a requested
+///   `X.Y.Z` whose family declares `X.Y`, package routing shall use `X.Y` without rewriting the
+///   requested profile version. For a requested `X.Y`, an exact declared version shall win;
+///   otherwise the highest matching declared `X.Y.Z` patch shall be used.
 ///
 /// ### R4 — Validity date extraction
 ///
 /// - R4.1 When the module defines a validity-date locator for the selected profile and version, the
-///   BC shall evaluate that locator against the resource.
+///   BC shall evaluate it against the resource whose package group is being selected or checked,
+///   including an embedded resource.
 /// - R4.2 If the locator is absent, yields no value, fails evaluation, yields multiple values, or
 ///   yields a non-date or unusable date value, then the BC shall return profile validity without a
 ///   date.
-/// - R4.3 When a locator yields one usable date value with timezone information, the BC shall
+/// - R4.3 When a locator yields a day-precision `dateTime` value (`YYYY-MM-DD`), the BC shall
+///   return that calendar date even though the value has no time or timezone.
+/// - R4.4 When a locator yields one usable date value with timezone information, the BC shall
 ///   return its calendar date in Europe/Berlin.
-/// - R4.4 When a locator yields one usable date value without timezone information, the BC shall
+/// - R4.5 When a locator yields one usable date value without timezone information, the BC shall
 ///   retain that value's calendar date.
-/// - R4.5 If the module defines a blank validity-date locator, then the BC shall report a
+/// - R4.6 If the module defines a blank validity-date locator, then the BC shall report a
 ///   profile-extraction failure.
 ///
 /// ### R5 — Package selection
@@ -114,8 +119,9 @@
 ///   module packages matching that profile canonical, version, and date.
 /// - R5.2 When package selection resolves a profile without a validity date, the BC shall return
 ///   the module's fallback packages for that profile canonical and version.
-/// - R5.3 While validity-period checking is enabled, if date-based selection returns no packages,
-///   then the BC shall report that the profile is outside its validity period.
+/// - R5.3 While validity-period checking is enabled, if a supported profile has no matching
+///   date-based package group and no open-ended fallback group, then the BC shall report that the
+///   profile is outside its validity period, including when no usable date was extracted.
 /// - R5.4 While validity-period checking is disabled, if date-based selection returns no packages,
 ///   then the BC shall return the empty selection without a validity-period failure.
 /// - R5.5 If package selection has no initialized module index, then the BC shall reject the
@@ -124,8 +130,13 @@
 ///   that failure rather than return a package selection.
 /// - R5.7 If the module permits unknown profiles and the selected canonical or version is
 ///   unsupported, then the BC shall return no module packages and allow core validation to proceed.
-/// - R5.8 When package selection receives a profile canonical resolved from `X.Y` to `X.Y.Z`, the
-///   BC shall select the package group for the resolved `X.Y.Z` version.
+/// - R5.8 Package selection shall use the profile family's resolved routing version. A requested
+///   `X.Y.Z` may route through a declared `X.Y` group, while the actual profile version remains
+///   unchanged for context validation.
+/// - R5.9 If the main resource has no profile and the module declares exactly one package group,
+///   the BC shall use that group without inspecting embedded profiles for package selection. If
+///   multiple package groups are declared, profileless package selection shall retain the
+///   profile-extraction failure.
 ///
 /// ### R6 — Validation result policies
 ///

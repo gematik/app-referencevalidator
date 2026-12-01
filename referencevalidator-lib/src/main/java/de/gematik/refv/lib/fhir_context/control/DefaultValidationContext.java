@@ -24,6 +24,7 @@
  */
 package de.gematik.refv.lib.fhir_context.control;
 
+import ca.uhn.fhir.model.api.TemporalPrecisionEnum;
 import de.gematik.refv.lib.exceptions.InitializationException;
 import de.gematik.refv.lib.exceptions.ValidationException;
 import de.gematik.refv.lib.fhir_context.boundary.ValidationContext;
@@ -41,6 +42,12 @@ import de.gematik.refv.lib.validation.entity.ProfileCanonical;
 import de.gematik.refv.lib.validation.entity.ValidationResult;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -48,12 +55,16 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.hl7.fhir.model.Base;
 import org.hl7.fhir.model.Base.CopyObjectOptions;
+import org.hl7.fhir.model.core.BaseDateTimeType;
 import org.hl7.fhir.model.core.OperationOutcome;
 import org.hl7.fhir.model.core.StructureDefinition;
 import org.hl7.fhir.model.core.VersionResolutionRules;
 import org.hl7.fhir.model.utilities.EOperationOutcome;
 import org.hl7.fhir.model.utilities.formats.FhirFormat;
+import org.hl7.fhir.services.elementmodel.Element;
+import org.hl7.fhir.services.fhirpath.FHIRPathEngine;
 import org.hl7.fhir.utilities.i18n.I18nConstants;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
 import org.hl7.fhir.validation.ValidationEngine;
@@ -72,6 +83,7 @@ class DefaultValidationContext implements ValidationContext {
 
   private static final Logger log = LoggerFactory.getLogger(DefaultValidationContext.class);
   private static final String SOURCE_MSG = "source.msg";
+  private static final ZoneId EUROPE_BERLIN = ZoneId.of("Europe/Berlin");
   private final ContextConfiguration contextConfiguration;
   private final ValidationEngine validationEngine;
   private final ManagedTemporaryDirectory terminologyCacheLease;
@@ -120,32 +132,52 @@ class DefaultValidationContext implements ValidationContext {
   public @NonNull ValidationResult validate(
       @NonNull FhirResource fhirResource, @NonNull Collection<ProfileCanonical> profiles)
       throws ValidationException {
+    return validate(fhirResource, profiles, null);
+  }
+
+  @Override
+  public @NonNull ValidationResult validate(
+      @NonNull FhirResource fhirResource,
+      @NonNull Collection<ProfileCanonical> profiles,
+      String selectedPackageGroup)
+      throws ValidationException {
     try {
-      var recursiveValidationAllowed =
-          contextConfiguration.validationPolicy().recursiveModePolicy()
-              == ValidationPolicyConfiguration.RecursiveModePolicy.ALLOWED;
       var moduleProfilePolicy = contextConfiguration.validationPolicy().moduleProfilePolicy();
+      var recursiveValidationAllowed =
+          moduleProfilePolicy != null
+              || contextConfiguration.validationPolicy().recursiveModePolicy()
+                  == ValidationPolicyConfiguration.RecursiveModePolicy.ALLOWED;
       var profilesToCheck = new LinkedHashSet<>(profiles);
+      Element parsedResource = null;
       if (moduleProfilePolicy != null || recursiveValidationAllowed) {
+        parsedResource = parseResourceElement(fhirResource);
         profilesToCheck.addAll(
             profilesInResource(
-                fhirResource, recursiveValidationAllowed, moduleProfilePolicy != null));
+                parsedResource, recursiveValidationAllowed, moduleProfilePolicy != null));
       }
       var unsupportedProfiles =
           assertProfilesAreLoadedInContext(profilesToCheck, moduleProfilePolicy);
+      if (parsedResource != null && moduleProfilePolicy != null && selectedPackageGroup != null) {
+        assertEmbeddedPackageGroupsMatchParent(
+            parsedResource, selectedPackageGroup, moduleProfilePolicy);
+      }
+      var profilesAvailableForValidation =
+          profiles.stream().filter(profile -> !unsupportedProfiles.contains(profile)).toList();
       final OperationOutcome operationOutcome;
       if (fhirResource instanceof JsonFhirResource jsonFhirResource) {
         operationOutcome =
             validateInEngine(
                 FhirFormat.JSON,
                 jsonFhirResource.inputStream(),
-                profiles.stream().map(ProfileCanonical::value).toList());
+                profilesAvailableForValidation.stream().map(ProfileCanonical::value).toList(),
+                recursiveValidationAllowed);
       } else {
         operationOutcome =
             validateInEngine(
                 FhirFormat.XML,
                 fhirResource.inputStream(),
-                profiles.stream().map(ProfileCanonical::value).toList());
+                profilesAvailableForValidation.stream().map(ProfileCanonical::value).toList(),
+                recursiveValidationAllowed);
       }
       // BUG HL7: the resources are still searched, even if the configuration is disabled
       final var fixedOutcome =
@@ -158,11 +190,13 @@ class DefaultValidationContext implements ValidationContext {
   }
 
   private OperationOutcome validateInEngine(
-      FhirFormat format, InputStream input, List<String> profiles)
+      FhirFormat format,
+      InputStream input,
+      List<String> profiles,
+      boolean recursiveValidationAllowed)
       throws IOException, EOperationOutcome {
     try (input) {
-      return contextConfiguration.validationPolicy().recursiveModePolicy()
-              == ValidationPolicyConfiguration.RecursiveModePolicy.ALLOWED
+      return recursiveValidationAllowed
           ? RecursiveResourceValidation.validate(validationEngine, format, input, profiles)
           : validationEngine.validate(format, input, profiles);
     }
@@ -176,23 +210,143 @@ class DefaultValidationContext implements ValidationContext {
    * @param includeRoot whether the root resource's profiles are included
    * @return distinct profiles in encounter order
    */
-  private List<ProfileCanonical> profilesInResource(
-      FhirResource resource, boolean includeEmbedded, boolean includeRoot) throws IOException {
+  private Element parseResourceElement(FhirResource resource) throws IOException {
     var format = resource instanceof JsonFhirResource ? FhirFormat.JSON : FhirFormat.XML;
     try (var input = resource.inputStream()) {
-      var root =
-          org.hl7.fhir.services.elementmodel.Manager.parseSingle(
-              validationEngine.getContext(), input, format);
-      var profiles = new LinkedHashSet<ProfileCanonical>();
-      if (includeRoot) {
-        profiles.addAll(EmbeddedResourceExtractor.profiles(root));
+      return org.hl7.fhir.services.elementmodel.Manager.parseSingle(
+          validationEngine.getContext(), input, format);
+    }
+  }
+
+  private List<ProfileCanonical> profilesInResource(
+      Element root, boolean includeEmbedded, boolean includeRoot) {
+    var profiles = new LinkedHashSet<ProfileCanonical>();
+    if (includeRoot) {
+      profiles.addAll(EmbeddedResourceExtractor.profiles(root));
+    }
+    if (includeEmbedded) {
+      EmbeddedResourceExtractor.extract(root).stream()
+          .map(EmbeddedResourceExtractor.EmbeddedResource::profiles)
+          .forEach(profiles::addAll);
+    }
+    return List.copyOf(profiles);
+  }
+
+  private void assertEmbeddedPackageGroupsMatchParent(
+      Element root, String parentPackageGroup, ModuleProfilePolicy moduleProfilePolicy) {
+    var fhirPathEngine = new FHIRPathEngine(validationEngine.getContext());
+    for (var embeddedResource : EmbeddedResourceExtractor.extract(root)) {
+      for (var profile : embeddedResource.profiles()) {
+        var dateSource = moduleProfilePolicy.validityDateSource(profile);
+        if (dateSource.isEmpty()) {
+          continue;
+        }
+        var date =
+            findValidityDate(embeddedResource.resource(), dateSource.get(), fhirPathEngine)
+                .orElse(null);
+        var embeddedPackageGroup = moduleProfilePolicy.packageGroupFor(profile, date);
+        if (embeddedPackageGroup.isEmpty()) {
+          throw new ValidationException(
+              "Embedded profile '%s' at %s has no package group for date %s"
+                  .formatted(profile.value(), embeddedResource.path(), date));
+        }
+        if (!parentPackageGroup.equals(embeddedPackageGroup.get())) {
+          throw new ValidationException(
+              ("Embedded profile '%s' at %s requires package group '%s', but the parent resource "
+                      + "uses package group '%s'")
+                  .formatted(
+                      profile.value(),
+                      embeddedResource.path(),
+                      embeddedPackageGroup.get(),
+                      parentPackageGroup));
+        }
       }
-      if (includeEmbedded) {
-        EmbeddedResourceExtractor.extract(root).stream()
-            .map(EmbeddedResourceExtractor.EmbeddedResource::profiles)
-            .forEach(profiles::addAll);
+    }
+  }
+
+  private Optional<LocalDate> findValidityDate(
+      Element resource, String expression, FHIRPathEngine fhirPathEngine) {
+    try {
+      var values = fhirPathEngine.evaluate(resource, expression);
+      if (values.size() != 1) {
+        return Optional.empty();
       }
-      return List.copyOf(profiles);
+      return localDateFromValue(values.getFirst());
+    } catch (Exception e) {
+      throw new ValidationException(
+          "Failed to evaluate embedded profile validity expression '%s'".formatted(expression), e);
+    }
+  }
+
+  private Optional<LocalDate> localDateFromValue(Base value) {
+    if (value instanceof BaseDateTimeType dateTime) {
+      return localDateFromDateTime(dateTime);
+    }
+    if (value instanceof Element primitive) {
+      return localDateFromPrimitive(primitive);
+    }
+    return Optional.empty();
+  }
+
+  private Optional<LocalDate> localDateFromDateTime(BaseDateTimeType dateTime) {
+    if (dateTime.getPrecision() == TemporalPrecisionEnum.YEAR
+        || dateTime.getPrecision() == TemporalPrecisionEnum.MONTH
+        || dateTime.getValue() == null) {
+      return Optional.empty();
+    }
+    var value = dateTime.getValue();
+    if (dateTime.getTimeZone() == null) {
+      return Optional.of(
+          LocalDate.of(dateTime.getYear(), dateTime.getMonth() + 1, dateTime.getDay()));
+    }
+    return Optional.of(LocalDate.ofInstant(value.toInstant(), EUROPE_BERLIN));
+  }
+
+  private Optional<LocalDate> localDateFromPrimitive(Element primitive) {
+    var value = primitive.getValue();
+    if (value == null) {
+      return Optional.empty();
+    }
+    return switch (primitive.fhirType()) {
+      case "date" -> parseDate(value);
+      case "dateTime" -> parseDateTimePrimitive(value);
+      case "instant" -> parseDateTimeValue(value);
+      default -> Optional.empty();
+    };
+  }
+
+  private Optional<LocalDate> parseDateTimePrimitive(String value) {
+    var date = parseDate(value);
+    return date.isPresent() ? date : parseDateTimeValue(value);
+  }
+
+  private Optional<LocalDate> parseDate(String value) {
+    try {
+      return Optional.of(LocalDate.parse(value));
+    } catch (DateTimeParseException _) {
+      return Optional.empty();
+    }
+  }
+
+  private Optional<LocalDate> parseDateTimeValue(String value) {
+    var offsetDate = parseOffsetDateTime(value);
+    return offsetDate.isPresent() ? offsetDate : parseLocalDateTime(value);
+  }
+
+  private Optional<LocalDate> parseOffsetDateTime(String value) {
+    try {
+      return Optional.of(
+          LocalDate.ofInstant(OffsetDateTime.parse(value).toInstant(), EUROPE_BERLIN));
+    } catch (DateTimeException _) {
+      return Optional.empty();
+    }
+  }
+
+  private Optional<LocalDate> parseLocalDateTime(String value) {
+    try {
+      return Optional.of(LocalDateTime.parse(value).toLocalDate());
+    } catch (DateTimeException _) {
+      return Optional.empty();
     }
   }
 
@@ -211,10 +365,7 @@ class DefaultValidationContext implements ValidationContext {
   private Optional<ProfileCanonical> checkProfileAvailability(
       ProfileCanonical profile, ModuleProfilePolicy moduleProfilePolicy) {
     var loadedVersions = loadedProfileVersions(profile);
-    var resolvedProfile =
-        moduleProfilePolicy == null
-            ? resolveLoadedProfileVersion(profile, loadedVersions)
-            : moduleProfilePolicy.resolveProfileVersion(profile, loadedVersions);
+    var resolvedProfile = resolveLoadedProfileVersion(profile, loadedVersions, moduleProfilePolicy);
     if (resolvedProfile.isEmpty()) {
       return unsupportedOrUnavailableProfile(profile, moduleProfilePolicy);
     }
@@ -229,11 +380,7 @@ class DefaultValidationContext implements ValidationContext {
   private Optional<ProfileCanonical> unsupportedOrUnavailableProfile(
       ProfileCanonical profile, ModuleProfilePolicy moduleProfilePolicy) {
     if (moduleProfilePolicy == null) {
-      throw profileNotAvailable();
-    }
-    var declaredProfile = moduleProfilePolicy.resolveProfileVersion(profile);
-    if (declaredProfile.isPresent()) {
-      throw profileNotAvailable();
+      throw profileNotAvailable(profile);
     }
     if (moduleProfilePolicy.errorOnUnknownProfile()) {
       throw new ValidationException(
@@ -248,7 +395,7 @@ class DefaultValidationContext implements ValidationContext {
     if (!validationEngine
         .getContext()
         .hasResourceVersion(StructureDefinition.class, profile.canonical().toString(), version)) {
-      throw profileNotAvailable();
+      throw profileNotAvailable(profile);
     }
   }
 
@@ -265,15 +412,34 @@ class DefaultValidationContext implements ValidationContext {
 
   /** Resolves a canonical using only definitions currently loaded in this context. */
   private Optional<ProfileCanonical> resolveLoadedProfileVersion(
-      ProfileCanonical profile, Collection<String> loadedVersions) {
-    if (profile.version().isBlank()) {
-      return validationEngine
-              .getContext()
-              .hasResourceVersion(StructureDefinition.class, profile.canonical().toString(), null)
-          ? Optional.of(profile)
-          : Optional.empty();
+      ProfileCanonical profile,
+      Collection<String> loadedVersions,
+      ModuleProfilePolicy moduleProfilePolicy) {
+    if (!profile.version().isBlank()) {
+      if (loadedVersions.contains(profile.version())) {
+        return Optional.of(profile);
+      }
+      return ModuleProfilePolicy.resolveLoadedVersion(profile.version(), loadedVersions)
+          .filter(version -> profile.version().matches("\\d+\\.\\d+"))
+          .map(version -> new ProfileCanonical(profile.canonical(), version));
     }
-    return ModuleProfilePolicy.resolveLoadedVersion(profile.version(), loadedVersions)
+    if (validationEngine
+        .getContext()
+        .hasResourceVersion(StructureDefinition.class, profile.canonical().toString(), null)) {
+      return Optional.of(profile);
+    }
+    if (moduleProfilePolicy != null) {
+      var moduleResolved = moduleProfilePolicy.resolveProfileVersion(profile, loadedVersions);
+      if (moduleResolved.isPresent()) {
+        return moduleResolved;
+      }
+      if (moduleProfilePolicy.resolveRoutingVersion(profile).isPresent()) {
+        return Optional.empty();
+      }
+    }
+    return loadedVersions.stream()
+        .filter(version -> version.matches("\\d+\\.\\d+(\\.\\d+)?"))
+        .max(ModuleProfilePolicy::compareSemanticVersions)
         .map(version -> new ProfileCanonical(profile.canonical(), version));
   }
 
@@ -290,7 +456,7 @@ class DefaultValidationContext implements ValidationContext {
         context.fetchResource(
             StructureDefinition.class, resolved.value(), VersionResolutionRules.defaultRule());
     if (loadedDefinition == null) {
-      throw profileNotAvailable();
+      throw profileNotAvailable(resolved);
     }
     var alias = loadedDefinition.copy(EnumSet.noneOf(CopyObjectOptions.class));
     alias.setVersion(requested.version());
@@ -298,9 +464,9 @@ class DefaultValidationContext implements ValidationContext {
   }
 
   /** Creates the stable validation failure used when a required profile is unavailable. */
-  private static ValidationException profileNotAvailable() {
+  private static ValidationException profileNotAvailable(ProfileCanonical profile) {
     return new ValidationException(
-        "The User-Provided FHIR profiles are not available in the Engine Context");
+        "The profile '%s' is not available in the FHIR context".formatted(profile.value()));
   }
 
   /** Adds explicit warnings for profiles that continue without module-specific validation. */

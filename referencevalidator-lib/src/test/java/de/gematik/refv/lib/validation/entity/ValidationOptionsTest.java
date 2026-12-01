@@ -24,6 +24,7 @@
  */
 package de.gematik.refv.lib.validation.entity;
 
+import java.util.List;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
@@ -117,5 +118,38 @@ class ValidationOptionsTest {
     Assertions.assertTrue(options.messageTransformations().isEmpty());
     Assertions.assertNotNull(options.suppressionRules());
     Assertions.assertTrue(options.suppressionRules().isEmpty());
+  }
+
+  @Test
+  void selectedPackageGroupReturnsAnUpdatedCopy() {
+    var original = ValidationOptions.defaultConfiguration();
+
+    var selected = original.withSelectedPackageGroup("selected");
+
+    Assertions.assertNull(original.selectedPackageGroup());
+    Assertions.assertEquals("selected", selected.selectedPackageGroup());
+    Assertions.assertEquals(
+        original.validationMessagesFilterStrategy(), selected.validationMessagesFilterStrategy());
+    Assertions.assertEquals(
+        original.profileValidityPeriodCheckStrategy(),
+        selected.profileValidityPeriodCheckStrategy());
+  }
+
+  @Test
+  void compatibilityConstructorLeavesSelectedPackageGroupUnset() {
+    var options =
+        new ValidationOptions(
+            null,
+            null,
+            ValidationOptions.ValidationMessagesFilterStrategy.KEEP_ALL,
+            ValidationOptions.ProfileValidityPeriodCheckStrategy.VALIDATE,
+            List.of(),
+            List.of(),
+            List.of("http://example.org/CodeSystem"),
+            List.of("http://example.org/ValueSet"));
+
+    Assertions.assertNull(options.selectedPackageGroup());
+    Assertions.assertEquals(List.of("http://example.org/CodeSystem"), options.ignoredCodeSystems());
+    Assertions.assertEquals(List.of("http://example.org/ValueSet"), options.ignoredValueSets());
   }
 }

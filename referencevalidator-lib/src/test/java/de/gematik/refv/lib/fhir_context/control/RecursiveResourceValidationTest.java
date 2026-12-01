@@ -45,6 +45,7 @@ import de.gematik.refv.lib.validation.entity.FhirResource;
 import de.gematik.refv.lib.validation.entity.ProfileCanonical;
 import de.gematik.refv.valmodule.api.entity.PackageGroup;
 import de.gematik.refv.valmodule.api.entity.PackageGroupReference;
+import de.gematik.refv.valmodule.api.entity.ProfileDefinition;
 import de.gematik.refv.valmodule.api.entity.ProfileFamily;
 import de.gematik.refv.valmodule.api.entity.ProfileVersion;
 import de.gematik.refv.valmodule.api.entity.ValidationModuleManifest;
@@ -79,6 +80,14 @@ class RecursiveResourceValidationTest {
       "http://example.org/StructureDefinition/PatientOrganizationReference|1.0.0";
   private static final String ORGANIZATION_NAME_PROFILE =
       "http://example.org/StructureDefinition/OrganizationName|1.0.0";
+  private static final String PATIENT_ORGANIZATION_ALTERNATIVES_PROFILE =
+      "http://example.org/StructureDefinition/PatientOrganizationAlternatives|1.0.0";
+  private static final String PATIENT_ORGANIZATION_BASE_ALTERNATIVE_PROFILE =
+      "http://example.org/StructureDefinition/PatientOrganizationBaseAlternative|1.0.0";
+  private static final String DATE_BOUND_BUNDLE_PROFILE =
+      "http://example.org/StructureDefinition/DateBoundBundle|1.0.0";
+  private static final String DATE_BOUND_PRESCRIPTION_PROFILE =
+      "http://example.org/StructureDefinition/DateBoundPrescription|1.0.0";
   private static final String ORGANIZATION_URL = "https://example.org/fhir/Organization/org1";
   private static final String PATIENT_FULL_URL = "urn:uuid:7acf2d71-95df-43d0-89df-873492c7d27a";
   private static final String ORGANIZATION_FULL_URL =
@@ -117,6 +126,123 @@ class RecursiveResourceValidationTest {
               .anyMatch(
                   message -> message.messageContent().startsWith("Bundle.entry[1].resource:")),
           messages::toString);
+    }
+  }
+
+  @Test
+  void embeddedDateOnlyDateTimeUsesTheParentPackageGroup() throws Exception {
+    var packageToLoad = dateBoundPackage(FhirRelease.asR4());
+    var bundle =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Bundle",
+             "meta":{"profile":["%s"]},
+             "type":"collection","timestamp":"2025-12-31T12:00:00+01:00",
+             "entry":[{"fullUrl":"urn:uuid:1e28b414-6da2-4d61-9a9f-7c399e40dbac",
+               "resource":{"resourceType":"MedicationRequest","id":"1e28b414-6da2-4d61-9a9f-7c399e40dbac",
+                 "meta":{"profile":["%s"]},
+                 "contained":[{"resourceType":"Patient","id":"patient"}],
+                 "status":"active","intent":"order",
+                 "medicationCodeableConcept":{"text":"Medication"},
+                 "subject":{"reference":"#patient"},"authoredOn":"2025-12-31"
+               }}]}
+            """
+                .formatted(DATE_BOUND_BUNDLE_PROFILE, DATE_BOUND_PRESCRIPTION_PROFILE));
+
+    try (var context =
+        context(
+            FhirRelease.asR4(),
+            RecursiveModePolicy.DISALLOWED,
+            packageToLoad,
+            moduleProfilePolicyWithDatedGroups())) {
+      assertNoErrors(context.validate(bundle, List.of()).messages());
+    }
+  }
+
+  @Test
+  void embeddedTimezoneDateUsesItsBerlinCalendarDateForPackageGroupCheck() throws Exception {
+    var packageToLoad = dateBoundPackage(FhirRelease.asR4());
+    var resource =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Parameters","parameter":[{"name":"request","resource":{
+              "resourceType":"MedicationRequest",
+              "meta":{"profile":["%s"]},
+              "contained":[{"resourceType":"Patient","id":"patient"}],
+              "status":"active","intent":"order",
+              "medicationCodeableConcept":{"text":"Medication"},
+              "subject":{"reference":"#patient"},
+              "authoredOn":"2026-01-01T00:30:00+02:00"
+            }}]}
+            """
+                .formatted(DATE_BOUND_PRESCRIPTION_PROFILE));
+
+    try (var context =
+        context(
+            FhirRelease.asR4(),
+            RecursiveModePolicy.DISALLOWED,
+            packageToLoad,
+            moduleProfilePolicyWithDatedGroups())) {
+      assertNoErrors(context.validate(resource, List.of(), "before-2026").messages());
+    }
+  }
+
+  @Test
+  void embeddedProfileUsesOpenEndedGroupWhenItsDateSourceIsNotUsable() throws Exception {
+    var packageToLoad = profilePackage(FhirRelease.asR4());
+    var patientFields =
+        List.of(
+            "", ",\"name\":[{\"given\":[\"Ada\"]}]", ",\"name\":[{\"given\":[\"Ada\",\"Grace\"]}]");
+
+    try (var context =
+        context(
+            FhirRelease.asR4(),
+            RecursiveModePolicy.DISALLOWED,
+            packageToLoad,
+            moduleProfilePolicyWithDateSource("name.given"))) {
+      for (var fields : patientFields) {
+        var resource =
+            FhirResource.fromJson(
+                """
+                {"resourceType":"Parameters","parameter":[{"name":"patient","resource":{
+                  "resourceType":"Patient","meta":{"profile":["%s"]},"active":true%s
+                }}]}
+                """
+                    .formatted(PROFILE, fields));
+        assertNoErrors(context.validate(resource, List.of(), "from-2026").messages());
+      }
+    }
+  }
+
+  @Test
+  void embeddedProfileDateWithoutAMatchingPackageGroupFails() throws Exception {
+    var packageToLoad = dateBoundPackage(FhirRelease.asR4());
+    var resource =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Parameters","parameter":[{"name":"request","resource":{
+              "resourceType":"MedicationRequest",
+              "meta":{"profile":["%s"]},
+              "contained":[{"resourceType":"Patient","id":"patient"}],
+              "status":"active","intent":"order",
+              "medicationCodeableConcept":{"text":"Medication"},
+              "subject":{"reference":"#patient"},"authoredOn":"2019-01-01"
+            }}]}
+            """
+                .formatted(DATE_BOUND_PRESCRIPTION_PROFILE));
+
+    try (var context =
+        context(
+            FhirRelease.asR4(),
+            RecursiveModePolicy.DISALLOWED,
+            packageToLoad,
+            moduleProfilePolicyWithDatedGroups())) {
+      var noProfiles = List.<ProfileCanonical>of();
+      var exception =
+          assertThrows(
+              ValidationException.class,
+              () -> context.validate(resource, noProfiles, "before-2026"));
+      assertTrue(exception.getMessage().contains("has no package group for date 2019-01-01"));
     }
   }
 
@@ -165,9 +291,7 @@ class RecursiveResourceValidationTest {
       List<ProfileCanonical> profiles = List.of();
       var exception =
           assertThrows(ValidationException.class, () -> context.validate(resource, profiles));
-      assertEquals(
-          "The User-Provided FHIR profiles are not available in the Engine Context",
-          exception.getMessage());
+      assertTrue(exception.getMessage().contains(canonical), exception.getMessage());
     }
   }
 
@@ -236,13 +360,15 @@ class RecursiveResourceValidationTest {
             RecursiveModePolicy.ALLOWED,
             profilePackage(FhirRelease.asR4()),
             moduleProfilePolicy(true))) {
-      assertThrows(ValidationException.class, () -> context.validate(resource, profiles));
+      var exception =
+          assertThrows(ValidationException.class, () -> context.validate(resource, profiles));
+      assertTrue(exception.getMessage().contains("not supported by the validation module"));
     }
   }
 
-  @DisplayName("Still fails when a module-supported embedded profile is missing from the engine")
+  @DisplayName("Continues with core validation when an unavailable embedded profile is permitted")
   @Test
-  void supportedButUnavailableChildProfileStillFailsInWarningMode() throws Exception {
+  void unavailableModuleProfileWarnsInWarningMode() throws Exception {
     var resource =
         FhirResource.fromJson(
             """
@@ -250,7 +376,8 @@ class RecursiveResourceValidationTest {
               "resourceType":"Patient","meta":{"profile":["%s"]},"active":true
             }}]}
             """
-                .formatted("http://example.org/StructureDefinition/Missing|1.0.0"));
+                .formatted(
+                    "https://gematik.de/fhir/unavailable/StructureDefinition/Missing|1.0.0"));
     var profiles = List.<ProfileCanonical>of();
     try (var context =
         context(
@@ -258,11 +385,65 @@ class RecursiveResourceValidationTest {
             RecursiveModePolicy.ALLOWED,
             profilePackage(FhirRelease.asR4()),
             moduleProfilePolicy(false))) {
+      var messages = context.validate(resource, profiles).messages();
+      assertTrue(
+          messages.stream()
+              .anyMatch(message ->
+                  message.messageId().equals(MessageId.UNSUPPORTED_PROFILE.getCode())
+                      && message.severity() == IssueSeverity.WARNING
+                      && message.messageContent().contains("Missing|1.0.0")),
+          messages::toString);
+      assertNoErrors(messages);
+    }
+  }
+
+  @Test
+  void embeddedProfileDateMustSelectTheParentPackageGroup() throws Exception {
+    var packageToLoad = profilePackage(FhirRelease.asR4());
+    var resource =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Parameters","parameter":[{"name":"patient","resource":{
+              "resourceType":"Patient","meta":{"profile":["%s"]},
+              "birthDate":"2026-03-01","active":true
+            }}]}
+            """
+                .formatted(PROFILE));
+    try (var context =
+        context(
+            FhirRelease.asR4(),
+            RecursiveModePolicy.DISALLOWED,
+            packageToLoad,
+            moduleProfilePolicyWithDatedGroups())) {
+      var noProfiles = List.<ProfileCanonical>of();
       var exception =
-          assertThrows(ValidationException.class, () -> context.validate(resource, profiles));
-      assertEquals(
-          "The User-Provided FHIR profiles are not available in the Engine Context",
-          exception.getMessage());
+          assertThrows(
+              ValidationException.class,
+              () -> context.validate(resource, noProfiles, "before-2026"));
+      assertTrue(exception.getMessage().contains("requires package group 'from-2026'"));
+    }
+  }
+
+  @Test
+  void embeddedProfileDateMaySelectTheSamePackageGroupAsTheParent() throws Exception {
+    var packageToLoad = profilePackage(FhirRelease.asR4());
+    var resource =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Parameters","parameter":[{"name":"patient","resource":{
+              "resourceType":"Patient","meta":{"profile":["%s"]},
+              "birthDate":"2025-03-01","active":true
+            }}]}
+            """
+                .formatted(PROFILE));
+    try (var context =
+        context(
+            FhirRelease.asR4(),
+            RecursiveModePolicy.DISALLOWED,
+            packageToLoad,
+            moduleProfilePolicyWithDatedGroups())) {
+      var messages = context.validate(resource, List.of(), "before-2026").messages();
+      assertNoErrors(messages);
     }
   }
 
@@ -294,6 +475,90 @@ class RecursiveResourceValidationTest {
           wrongTargetNameMessages.stream().anyMatch(RecursiveResourceValidationTest::isError),
           "Expected the child's resolve() invariant to reject the target name: "
               + wrongTargetNameMessages);
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({"Alpha, true", "Beta, false"})
+  void referenceTargetProfileAlternativesAreFilteredByDeclaredMetaProfile(
+      String declaredProfile, boolean expectError) throws Exception {
+    var packageToLoad = referenceAlternativePackage(FhirRelease.asR4());
+    var patient =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Patient",
+             "meta":{"profile":["%s"]},
+             "contained":[{"resourceType":"Organization","id":"org",
+               "meta":{"profile":["http://example.org/StructureDefinition/OrganizationName%s|1.0.0"]},
+               "name":"Beta"}],
+             "managingOrganization":{"reference":"#org"}}
+            """
+                .formatted(PATIENT_ORGANIZATION_ALTERNATIVES_PROFILE, declaredProfile));
+
+    try (var context = context(FhirRelease.asR4(), RecursiveModePolicy.ALLOWED, packageToLoad)) {
+      var messages = context.validate(patient, List.of()).messages();
+
+      assertEquals(
+          expectError,
+          messages.stream().anyMatch(RecursiveResourceValidationTest::isError),
+          messages::toString);
+      assertEquals(
+          expectError,
+          messages.stream()
+              .anyMatch(message -> message.messageId().equals("Reference_REF_CantMatchChoice")),
+          messages::toString);
+      assertFalse(
+          messages.stream()
+              .anyMatch(message ->
+                  message.messageContent().startsWith("Resolved reference target declares")),
+          messages::toString);
+    }
+  }
+
+  @Test
+  void declaredProfileMayMatchAnAllowedBaseReferenceTargetProfile() throws Exception {
+    var packageToLoad = referenceAlternativePackage(FhirRelease.asR4());
+    var patient =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Patient",
+             "meta":{"profile":["%s"]},
+             "contained":[{"resourceType":"Organization","id":"org",
+               "meta":{"profile":["http://example.org/StructureDefinition/OrganizationNameAlpha|1.0.0"]},
+               "name":"Alpha"}],
+             "managingOrganization":{"reference":"#org"}}
+            """
+                .formatted(PATIENT_ORGANIZATION_BASE_ALTERNATIVE_PROFILE));
+
+    try (var context = context(FhirRelease.asR4(), RecursiveModePolicy.ALLOWED, packageToLoad)) {
+      var messages = context.validate(patient, List.of()).messages();
+
+      assertFalse(
+          messages.stream()
+              .anyMatch(message -> message.messageId().equals("Reference_REF_CantMatchChoice")),
+          messages::toString);
+    }
+  }
+
+  @Test
+  void embeddedProfileOutsideModuleFamiliesIsValidatedWhenLoadedInContext() throws Exception {
+    try (var context =
+        context(
+            FhirRelease.asR4(),
+            RecursiveModePolicy.DISALLOWED,
+            profilePackage(FhirRelease.asR4()),
+            moduleProfilePolicyWithUnrelatedFamily())) {
+      var messages =
+          context
+              .validate(bundleWithOrganizationReference("Organization/org1", true), List.of())
+              .messages();
+
+      assertNoErrors(messages);
+      assertFalse(
+          messages.stream()
+              .anyMatch(
+                  message -> message.messageId().equals(MessageId.UNSUPPORTED_PROFILE.getCode())),
+          messages::toString);
     }
   }
 
@@ -488,6 +753,18 @@ class RecursiveResourceValidationTest {
             canonical.formatted(declaredVersion), canonical.formatted(allowedVersion)));
   }
 
+  @Test
+  void profileAlternativeMatchingAllowsMissingVersionsButRequiresMatchingCanonicalUrls() {
+    var canonical = "https://fhir.kbv.de/StructureDefinition/Medication";
+
+    assertTrue(RecursiveInstanceValidator.profilesMatch(canonical, canonical + "|1.4.0"));
+    assertFalse(
+        RecursiveInstanceValidator.profilesMatch(
+            canonical + "|1.4.0", "https://example.org/StructureDefinition/Medication|1.4.0"));
+    assertFalse(
+        RecursiveInstanceValidator.profilesMatch(canonical + "|1.4.0", canonical + "|1.5.0"));
+  }
+
   @ParameterizedTest
   @CsvSource({"false, false", "true, true"})
   void versionlessProfileUsesHighestLoadedPatchWhenDefaultIsUnavailable(
@@ -513,6 +790,32 @@ class RecursiveResourceValidationTest {
             recursive ? RecursiveModePolicy.ALLOWED : RecursiveModePolicy.DISALLOWED,
             profilePackage(FhirRelease.asR4(), List.of("1.0.0", "1.0.3")),
             moduleProfilePolicy(false, "1.0.2"))) {
+      var messages = context.validate(resource, List.of()).messages();
+
+      assertTrue(
+          messages.stream().anyMatch(message -> message.messageId().equals("_DT_Fixed_Wrong")),
+          messages::toString);
+      assertFalse(
+          messages.stream()
+              .anyMatch(
+                  message -> message.messageId().equals(MessageId.UNSUPPORTED_PROFILE.getCode())),
+          messages::toString);
+    }
+  }
+
+  @Test
+  void versionlessProfileWithoutModulePolicyUsesHighestLoadedVersion() throws Exception {
+    var resource =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Patient","meta":{"profile":["%s"]},"active":true}
+            """
+                .formatted(VERSIONED_PATIENT_PROFILE));
+    try (var context =
+        context(
+            FhirRelease.asR4(),
+            RecursiveModePolicy.DISALLOWED,
+            profilePackage(FhirRelease.asR4()))) {
       var messages = context.validate(resource, List.of()).messages();
 
       assertTrue(
@@ -624,6 +927,114 @@ class RecursiveResourceValidationTest {
     return ModuleProfilePolicy.fromManifest(manifest);
   }
 
+  private ModuleProfilePolicy moduleProfilePolicyWithDatedGroups() {
+    var packageGroups =
+        Map.of(
+            "before-2026", new PackageGroup(List.of("recursive-test#1.0.0"), null),
+            "from-2026", new PackageGroup(List.of("recursive-test#1.0.0"), null));
+    var profileVersion =
+        new ProfileVersion(
+            List.of(
+                new PackageGroupReference(
+                    "before-2026", LocalDate.of(2020, 1, 1), LocalDate.of(2025, 12, 31)),
+                new PackageGroupReference("from-2026", LocalDate.of(2026, 1, 1), null)));
+    var family =
+        new ProfileFamily(
+            "http://example.org/StructureDefinition",
+            "1.0.0",
+            Map.of("1.0.0", profileVersion),
+            Map.of(
+                "ActivePatient", new ProfileDefinition("birthDate", null),
+                "DateBoundBundle", new ProfileDefinition("timestamp", null),
+                "DateBoundPrescription", new ProfileDefinition("authoredOn", null)));
+    var manifest =
+        new ValidationModuleManifest(
+            "3.0",
+            "recursive-test",
+            "1.0.0",
+            "test",
+            "test",
+            "",
+            true,
+            false,
+            false,
+            List.of(),
+            packageGroups,
+            Map.of(),
+            Map.of("recursive-test", family),
+            List.of(),
+            List.of());
+    return ModuleProfilePolicy.fromManifest(manifest);
+  }
+
+  private ModuleProfilePolicy moduleProfilePolicyWithDateSource(String dateSource) {
+    var packageGroups =
+        Map.of(
+            "before-2026", new PackageGroup(List.of("recursive-test#1.0.0"), null),
+            "from-2026", new PackageGroup(List.of("recursive-test#1.0.0"), null));
+    var profileVersion =
+        new ProfileVersion(
+            List.of(
+                new PackageGroupReference(
+                    "before-2026", LocalDate.of(2020, 1, 1), LocalDate.of(2025, 12, 31)),
+                new PackageGroupReference("from-2026", LocalDate.of(2026, 1, 1), null)));
+    var family =
+        new ProfileFamily(
+            "http://example.org/StructureDefinition",
+            "1.0.0",
+            Map.of("1.0.0", profileVersion),
+            Map.of("ActivePatient", new ProfileDefinition(dateSource, null)));
+    var manifest =
+        new ValidationModuleManifest(
+            "3.0",
+            "recursive-test",
+            "1.0.0",
+            "test",
+            "test",
+            "",
+            true,
+            false,
+            false,
+            List.of(),
+            packageGroups,
+            Map.of(),
+            Map.of("recursive-test", family),
+            List.of(),
+            List.of());
+    return ModuleProfilePolicy.fromManifest(manifest);
+  }
+
+  private ModuleProfilePolicy moduleProfilePolicyWithUnrelatedFamily() {
+    var packageGroup = new PackageGroup(List.of("recursive-test#1.0.0"), null);
+    var profileVersion =
+        new ProfileVersion(
+            List.of(new PackageGroupReference("recursive-test", LocalDate.of(2020, 1, 1), null)));
+    var family =
+        new ProfileFamily(
+            "https://module.example.org/StructureDefinition",
+            "1.0.0",
+            Map.of("1.0.0", profileVersion),
+            Map.of());
+    var manifest =
+        new ValidationModuleManifest(
+            "3.0",
+            "recursive-test",
+            "1.0.0",
+            "test",
+            "test",
+            "",
+            true,
+            false,
+            false,
+            List.of(),
+            Map.of("recursive-test", packageGroup),
+            Map.of(),
+            Map.of("recursive-test", family),
+            List.of(),
+            List.of());
+    return ModuleProfilePolicy.fromManifest(manifest);
+  }
+
   private ResolvedPackage profilePackage(FhirRelease release) throws Exception {
     return profilePackage(release, List.of("1.0.0", "1.0.2", "1.0.3"));
   }
@@ -648,6 +1059,37 @@ class RecursiveResourceValidationTest {
     return new ResolvedPackage(PackageId.parse("recursive-test#1.0.0"), root, List.of());
   }
 
+  private ResolvedPackage dateBoundPackage(FhirRelease release) throws Exception {
+    var resolvedPackage = profilePackage(release, List.of());
+    var packageDirectory = resolvedPackage.packagePath().resolve("package");
+    writeDateBoundProfile(packageDirectory, release, "DateBoundBundle", "Bundle");
+    writeDateBoundProfile(packageDirectory, release, "DateBoundPrescription", "MedicationRequest");
+    return resolvedPackage;
+  }
+
+  private static void writeDateBoundProfile(
+      Path directory, FhirRelease release, String name, String resourceType) throws Exception {
+    Files.writeString(
+        directory.resolve("StructureDefinition-" + name + ".json"),
+        """
+        {"resourceType":"StructureDefinition",
+         "url":"http://example.org/StructureDefinition/%s",
+         "version":"1.0.0","name":"%s","status":"active",
+         "fhirVersion":"%s","kind":"resource","abstract":false,"type":"%s",
+         "baseDefinition":"http://hl7.org/fhir/StructureDefinition/%s",
+         "derivation":"constraint","differential":{"element":[
+           {"id":"%s","path":"%s"}]}}
+        """
+            .formatted(
+                name,
+                name,
+                release.corePackageVersion(),
+                resourceType,
+                resourceType,
+                resourceType,
+                resourceType));
+  }
+
   private ResolvedPackage versionedProfilePackage(FhirRelease release) throws Exception {
     var resolvedPackage = profilePackage(release, List.of("1.3.1"));
     var packageDirectory = resolvedPackage.packagePath().resolve("package");
@@ -670,6 +1112,62 @@ class RecursiveResourceValidationTest {
         """
             .formatted(release.corePackageVersion()));
     return resolvedPackage;
+  }
+
+  private ResolvedPackage referenceAlternativePackage(FhirRelease release) throws Exception {
+    var resolvedPackage = profilePackage(release, List.of());
+    var packageDirectory = resolvedPackage.packagePath().resolve("package");
+    writeFixedOrganizationNameProfile(packageDirectory, release, "OrganizationNameAlpha", "Alpha");
+    writeFixedOrganizationNameProfile(packageDirectory, release, "OrganizationNameBeta", "Beta");
+    Files.writeString(
+        packageDirectory.resolve("StructureDefinition-PatientOrganizationAlternatives.json"),
+        """
+        {"resourceType":"StructureDefinition",
+         "url":"http://example.org/StructureDefinition/PatientOrganizationAlternatives",
+         "version":"1.0.0","name":"PatientOrganizationAlternatives","status":"active",
+         "fhirVersion":"%s","kind":"resource","abstract":false,"type":"Patient",
+         "baseDefinition":"http://hl7.org/fhir/StructureDefinition/Patient",
+         "derivation":"constraint","differential":{"element":[
+           {"id":"Patient","path":"Patient"},
+           {"id":"Patient.managingOrganization","path":"Patient.managingOrganization",
+            "type":[{"code":"Reference","targetProfile":[
+              "http://example.org/StructureDefinition/OrganizationNameAlpha|1.0.0",
+              "http://example.org/StructureDefinition/OrganizationNameBeta|1.0.0"]}]}]}}
+        """
+            .formatted(release.corePackageVersion()));
+    Files.writeString(
+        packageDirectory.resolve("StructureDefinition-PatientOrganizationBaseAlternative.json"),
+        """
+        {"resourceType":"StructureDefinition",
+         "url":"http://example.org/StructureDefinition/PatientOrganizationBaseAlternative",
+         "version":"1.0.0","name":"PatientOrganizationBaseAlternative","status":"active",
+         "fhirVersion":"%s","kind":"resource","abstract":false,"type":"Patient",
+         "baseDefinition":"http://hl7.org/fhir/StructureDefinition/Patient",
+         "derivation":"constraint","differential":{"element":[
+           {"id":"Patient","path":"Patient"},
+           {"id":"Patient.managingOrganization","path":"Patient.managingOrganization",
+           "type":[{"code":"Reference","targetProfile":[
+             "http://hl7.org/fhir/StructureDefinition/Organization|%s"]}]}]}}
+        """
+            .formatted(release.corePackageVersion(), release.corePackageVersion()));
+    return resolvedPackage;
+  }
+
+  private static void writeFixedOrganizationNameProfile(
+      Path directory, FhirRelease release, String profileName, String fixedName) throws Exception {
+    Files.writeString(
+        directory.resolve("StructureDefinition-" + profileName + ".json"),
+        """
+        {"resourceType":"StructureDefinition",
+         "url":"http://example.org/StructureDefinition/%s",
+         "version":"1.0.0","name":"%s","status":"active",
+         "fhirVersion":"%s","kind":"resource","abstract":false,"type":"Organization",
+         "baseDefinition":"http://hl7.org/fhir/StructureDefinition/Organization",
+         "derivation":"constraint","differential":{"element":[
+           {"id":"Organization","path":"Organization"},
+           {"id":"Organization.name","path":"Organization.name","fixedString":"%s"}]}}
+        """
+            .formatted(profileName, profileName, release.corePackageVersion(), fixedName));
   }
 
   private static void writeOrganizationNameProfile(Path directory, FhirRelease release)

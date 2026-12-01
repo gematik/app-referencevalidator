@@ -178,11 +178,13 @@ class FhirValidatorModuleOptionsTest {
     final var selection = selector.selectForResource(resource, FhirRelease.asR4(), moduleOptions);
     final var effectiveOptions =
         FhirValidatorCommand.withPackageGroupTransformations(
-            moduleOptions, selection.messageTransformations());
+            moduleOptions.withSelectedPackageGroup(selection.packageGroup().orElseThrow()),
+            selection.messageTransformations());
 
     assertThat(selection.packages()).containsExactly(expectedPackage);
     assertThat(selection.packageGroup()).hasValue(expectedPackageGroup);
     assertThat(selection.messageTransformationIds()).containsExactly(expectedTransformationId);
+    assertThat(effectiveOptions.selectedPackageGroup()).isEqualTo(expectedPackageGroup);
     assertThat(effectiveOptions.messageTransformations())
         .containsExactly(globalTransformation, expectedTransformation);
   }

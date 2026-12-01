@@ -24,8 +24,11 @@
  */
 package de.gematik.refv.lib.validation.boundary;
 
+import de.gematik.refv.lib.exceptions.MissingProfileDefinitionException;
+import de.gematik.refv.lib.exceptions.ParsingException;
 import de.gematik.refv.lib.exceptions.ProfileOutsideValidityPeriodException;
 import de.gematik.refv.lib.fhir_context.entity.FhirRelease;
+import de.gematik.refv.lib.fhir_context.entity.ProfileValidity;
 import de.gematik.refv.lib.fhir_context.entity.ValidationModuleIndex;
 import de.gematik.refv.lib.validation.entity.FhirResource;
 import de.gematik.refv.lib.validation.entity.ValidationOptions;
@@ -37,7 +40,10 @@ import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Helps select the correct set of dependencies from a Module, based on profile information. */
+/**
+ * Selects module dependencies from the root profile and validity date, or the sole package group
+ * when the root has no profile.
+ */
 public class ValidationPackageSelector {
   private static final Logger log = LoggerFactory.getLogger(ValidationPackageSelector.class);
   private final ValidationModuleIndex validationModuleIndex;
@@ -66,23 +72,6 @@ public class ValidationPackageSelector {
   }
 
   /**
-   * Retrieves a list of packages as defined in a Validation Module Configuration, based on a given
-   * FHIR Resource.
-   *
-   * @param fhirResource the FHIR Resource to parse
-   * @param fhirRelease the FHIR Standard Version to use for parsing the resource
-   * @param validationOptions custom validation options for matching the profiles validity
-   * @return a list of dependencies declared in the validation module that match the Resource
-   *     profile validity
-   */
-  public @NonNull List<String> getPackagesForResource(
-      @NonNull FhirResource fhirResource,
-      @NonNull FhirRelease fhirRelease,
-      @NonNull ValidationOptions validationOptions) {
-    return selectForResource(fhirResource, fhirRelease, validationOptions).packages();
-  }
-
-  /**
    * Resolves packages and group policies together from the resource's profile and validity date.
    */
   public @NonNull PackageSelection selectForResource(
@@ -91,14 +80,27 @@ public class ValidationPackageSelector {
       @NonNull ValidationOptions validationOptions) {
     Objects.requireNonNull(
         this.validationModuleIndex, "The Validation Module Index has not been initialized");
-    final var profileValidity =
-        ProfileValidityExtractor.defaultExtractor()
-            .extractProfileValidity(
-                fhirResource, fhirRelease, validationOptions, validationModuleIndex);
-    log.debug("### Profile Validity detected: {}", profileValidity);
-    final var profileUrl = profileValidity.profileCanonical().canonical().toString();
-    final var profileVersion = profileValidity.profileCanonical().version();
-    final var validityDate = profileValidity.validityDate();
+    final ProfileValidity resolvedProfileValidity;
+    try {
+      resolvedProfileValidity =
+          ProfileValidityExtractor.defaultExtractor()
+              .extractProfileValidity(
+                  fhirResource, fhirRelease, validationOptions, validationModuleIndex);
+    } catch (ParsingException e) {
+      if (validationOptions.profileToValidate() == null
+          && validationOptions.profileFilterRegex() == null
+          && causedBy(e, MissingProfileDefinitionException.class)) {
+        var solePackageGroup = validationModuleIndex.getSolePackageGroup();
+        if (solePackageGroup.isPresent()) {
+          return packageSelection(solePackageGroup.get());
+        }
+      }
+      throw e;
+    }
+    log.debug("### Profile Validity detected: {}", resolvedProfileValidity);
+    final var profileUrl = resolvedProfileValidity.profileCanonical().canonical().toString();
+    final var profileVersion = resolvedProfileValidity.profileCanonical().version();
+    final var validityDate = resolvedProfileValidity.validityDate();
     final var selectedGroup =
         validityDate
             .map(date ->
@@ -108,6 +110,15 @@ public class ValidationPackageSelector {
     final List<String> profilePackages =
         selectedGroup.map(ValidationModuleIndex.PackageGroupSelection::packages).orElse(List.of());
 
+    if (selectedGroup.isEmpty()
+        && ValidationOptions.ProfileValidityPeriodCheckStrategy.VALIDATE.equals(
+            validationOptions.profileValidityPeriodCheckStrategy())
+        && validationModuleIndex.isProfileVersionDefined(
+            resolvedProfileValidity.profileCanonical())) {
+      throw new ProfileOutsideValidityPeriodException(
+          "No package group is available for the profile and resource date");
+    }
+
     validityDate.ifPresent(date -> {
       if (ValidationOptions.ProfileValidityPeriodCheckStrategy.VALIDATE.equals(
               validationOptions.profileValidityPeriodCheckStrategy())
@@ -115,7 +126,7 @@ public class ValidationPackageSelector {
         if (log.isErrorEnabled()) {
           log.error(
               "The profile {} is outside the validity period for date {}",
-              profileValidity.profileCanonical().value(),
+              resolvedProfileValidity.profileCanonical().value(),
               date);
         }
         throw new ProfileOutsideValidityPeriodException("Profile is outside of valid period");
@@ -125,14 +136,26 @@ public class ValidationPackageSelector {
     });
 
     log.debug("Profile Packages detected: {}", profilePackages);
+    return selectedGroup
+        .map(ValidationPackageSelector::packageSelection)
+        .orElseGet(() -> new PackageSelection(Optional.empty(), List.of(), List.of(), List.of()));
+  }
+
+  private static boolean causedBy(Throwable failure, Class<? extends Throwable> expectedCauseType) {
+    for (var cause = failure; cause != null; cause = cause.getCause()) {
+      if (expectedCauseType.isInstance(cause)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static PackageSelection packageSelection(
+      ValidationModuleIndex.PackageGroupSelection selection) {
     return new PackageSelection(
-        selectedGroup.map(ValidationModuleIndex.PackageGroupSelection::packageGroup),
-        profilePackages,
-        selectedGroup
-            .map(ValidationModuleIndex.PackageGroupSelection::messageTransformationIds)
-            .orElse(List.of()),
-        selectedGroup
-            .map(ValidationModuleIndex.PackageGroupSelection::messageTransformations)
-            .orElse(List.of()));
+        Optional.of(selection.packageGroup()),
+        selection.packages(),
+        selection.messageTransformationIds(),
+        selection.messageTransformations());
   }
 }

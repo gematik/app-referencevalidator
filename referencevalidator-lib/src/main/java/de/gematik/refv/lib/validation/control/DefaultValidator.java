@@ -89,7 +89,10 @@ public class DefaultValidator implements Validator {
               ? List.of(validationOptions.profileToValidate())
               : List.of();
       final ValidationResult validationResult =
-          fhirContext.validate(request.resource(), profilesToValidate);
+          validationOptions.selectedPackageGroup() == null
+              ? fhirContext.validate(request.resource(), profilesToValidate)
+              : fhirContext.validate(
+                  request.resource(), profilesToValidate, validationOptions.selectedPackageGroup());
       // Apply the module-declared message transformations and suppression rules
       final var transformed =
           MessageTransformationApplier.apply(validationResult, validationOptions);

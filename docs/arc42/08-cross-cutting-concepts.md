@@ -8,12 +8,22 @@ immutability and value-based equality. Collection fields are defensively copied 
 are not made thread-safe merely by the use of records.
 
 `ModuleProfilePolicy` is an immutable projection of profile-family bases, supported versions,
-defaults, and unknown-profile behavior from a module manifest. `ValidationPolicyConfiguration`
-carries this value into the FHIR context; the context does not retain the `ValidationModuleIndex` or
-manifest object. For validation, a short numeric `X.Y` canonical resolves to an exact declared
-version if available, otherwise to the highest loaded `X.Y.Z` patch. The context adds a deep-copied
-alias to its isolated engine context under the requested canonical; it never changes the loaded
-StructureDefinition or its constraints.
+defaults, validity timelines, and unknown-profile behavior from a module manifest.
+`ValidationPolicyConfiguration` carries this value into the FHIR context; the context does not
+retain the `ValidationModuleIndex` or manifest object. Root package selection uses only the main
+resource's `meta.profile` (or an explicit profile override), not profiles found only in embedded
+resources. A versionless canonical uses `defaultVersion`, otherwise the sole declared version or
+the highest numeric semantic version. A requested `X.Y.Z` may use a declared `X.Y` for routing
+without changing the requested profile version. A short `X.Y` may resolve to the highest loaded
+`X.Y.Z` patch. Profile aliases are deep copies; the loaded StructureDefinition and its constraints
+are not changed.
+
+When a module is selected, Bundle and Parameters children are recursively validated in the same
+FHIR context and package set as their parent, including resolved transitive dependencies. Embedded
+profiles need not be module-declared if their definitions are present in that context. If a
+manifest-configured embedded-profile date expression selects a different package group than the
+parent, validation fails; it never loads a second group. Root and embedded date extraction treat
+day-precision `dateTime` values (`YYYY-MM-DD`) as calendar dates and use the same timezone rules.
 
 ## 8.2 Concurrency
 
@@ -39,10 +49,9 @@ StructureDefinition or its constraints.
   `SnapshotGenerationResult`) containing `ResultMessage` findings. Expected conformance findings
   are results, while initialization, parsing, and operation failures may be exceptions. The common
   result interface does not impose a universal message-sorting guarantee.
-* With `errorOnUnknownProfile` enabled, a profile canonical or version unsupported by the module is
-  a validation error. When disabled, it is reported as a warning and validation continues without
-  claiming module-specific profile validation. A profile supported by the manifest but unavailable
-  in the engine context remains an error under either setting.
+* With `errorOnUnknownProfile` enabled, a requested profile or version unavailable in the loaded
+  FHIR context is a validation error. When disabled, it is reported as a warning and validation
+  continues with core FHIR validation without claiming profile-specific validation.
 * **Fail-fast** for configuration errors (module config cross-references, invalid options).
 * The shared JSON/YAML mappers reject unknown fields unless a target type explicitly permits them.
   YAML failures identify offending fields or incompatible values and include line/column information
@@ -140,7 +149,7 @@ labels are regression identifiers, not library package requirement IDs.
 | R2 — Unknown CodeSystems     | An unresolved CodeSystem can produce a WARNING rather than an ERROR. An otherwise clean result may therefore remain valid.                                                                    | Test expected outcomes with the chosen terminology policy. Do not interpret absence of ERROR/FATAL as evidence that all codes were verified.                                                                                                                        |
 | R3 — Bundle references       | References unavailable or unmatched in the Bundle can be reported as ERROR.                                                                                                                   | Include resolvable reference content where required and test reference behavior. Offline validation is not a mechanism for retrieving external resources.                                                                                                           |
 | R4 — Unversioned terminology | The migration notes report CodeSystem/ValueSet resolution against the latest FHIR release, identified there as R5, when no version is declared. This can introduce cross-version code errors. | Prefer explicit terminology versions. If an accepted limitation requires a transformation, scope it to the specific message and content, as in the regression example. Do not describe this as a general guarantee that every unversioned canonical resolves to R5. |
-| R5 — Child validation        | Recursive validation is policy-dependent. With recursive mode enabled, HL7's native `CHECK_VALID` traversal validates Bundle/Parameters children against their declared `meta.profile` values, or their core profiles when none are declared. | Enable `context.validationPolicy.recursiveModePolicy` when required. A declared child profile selects matching parent-allowed alternatives; unrelated alternatives are not evaluated as competing child profiles. Parent structural constraints and slices remain enforced. The native traversal retains the owning Bundle/Parameters reference scope, including sibling resolution. Cover relative, absolute, and `urn:uuid` references in JSON/XML, plus nested resources. This is separate from directory recursion and package-selection profile extraction. |
+| R5 — Child validation        | With a module profile policy configured, Bundle/Parameters children are recursively validated even when the general recursive-mode setting is disabled. They use the parent's loaded context and package set. | The native `CHECK_VALID` traversal checks child `meta.profile` values or core profiles when none are declared; a configured child FHIRPath date must select the parent's package group. A different group fails without loading packages. Parent structural constraints and slices remain enforced, and the owning Bundle/Parameters reference scope is retained. Cover relative, absolute, and `urn:uuid` references in JSON/XML, plus nested resources. Without a module policy, the recursive-mode setting controls recursion. |
 
 Offline operation disables remote retrieval, not every terminology check. Checks can use locally
 available CodeSystems and ValueSets. Snapshot generation does not make unavailable external

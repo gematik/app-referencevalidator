@@ -24,15 +24,22 @@
  */
 package de.gematik.refv.lib.fhir_context.control;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.hl7.fhir.model.Base;
 import org.hl7.fhir.model.ValidationInformation.ValidationMode;
+import org.hl7.fhir.model.ValidationInformation.ValidationReason;
 import org.hl7.fhir.model.core.ElementDefinition;
 import org.hl7.fhir.model.core.StructureDefinition;
+import org.hl7.fhir.model.core.VersionResolutionRules;
 import org.hl7.fhir.services.elementmodel.Element;
 import org.hl7.fhir.services.validation.ValidatorSession;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
+import org.hl7.fhir.utilities.validation.ValidationMessage.IssueSeverity;
+import org.hl7.fhir.utilities.validation.ValidationMessage.IssueType;
+import org.hl7.fhir.utilities.validation.ValidationMessage.Source;
 import org.hl7.fhir.validation.instance.InstanceValidator;
 import org.hl7.fhir.validation.instance.ResourcePercentageLogger;
 import org.hl7.fhir.validation.instance.utils.ElementInfo;
@@ -43,6 +50,9 @@ import org.hl7.fhir.validation.service.model.InstanceValidatorParameters;
 /** Configured HL7 validator that preserves embedded-resource paths in diagnostics. */
 @SuppressWarnings("java:S2637") // hostServices can be null
 final class RecursiveInstanceValidator extends InstanceValidator {
+  private static final String PROFILE_SELECTION_REJECTION_MESSAGE_ID =
+      "REFV_INTERNAL_PROFILE_SELECTION_REJECTED";
+
   @SuppressWarnings("ConstantConditions") // HL7's own engine supplies null host/xver services here.
   RecursiveInstanceValidator(InstanceValidator configured, InstanceValidatorParameters parameters) {
     super(configured.getContext(), null, null, new ValidatorSession(), configured.getSettings());
@@ -56,6 +66,56 @@ final class RecursiveInstanceValidator extends InstanceValidator {
     setCacheFolder(configured.getCacheFolder());
     setLogProgress(configured.isLogProgress());
     setPolicyAdvisor(configured.getPolicyAdvisor());
+  }
+
+  @Override
+  public boolean startInner(
+      ValidationContext valContext,
+      List<ValidationMessage> errors,
+      Element resource,
+      Element element,
+      StructureDefinition defn,
+      NodeStack stack,
+      boolean checkSpecials,
+      ResourcePercentageLogger pct,
+      ValidationMode mode,
+      boolean fromContained) {
+    if (mode.getReason() == ValidationReason.MatchingSlice) {
+      var declaredProfiles = declaredProfiles(element);
+      if (!declaredProfiles.isEmpty()
+          && declaredProfiles.stream()
+              .noneMatch(declaredProfile -> isDeclaredProfileCompatible(declaredProfile, defn))) {
+        errors.add(
+            new ValidationMessage(
+                    Source.InstanceValidator,
+                    IssueType.STRUCTURE,
+                    element.line(),
+                    element.col(),
+                    stack.getLiteralPath(),
+                    "Resolved reference target declares "
+                        + declaredProfiles
+                        + " but does not declare target profile "
+                        + defn.getVersionedUrl(),
+                    IssueSeverity.ERROR)
+                .setMessageId(PROFILE_SELECTION_REJECTION_MESSAGE_ID));
+        return false;
+      }
+    }
+    return super.startInner(
+        valContext,
+        errors,
+        resource,
+        element,
+        defn,
+        stack,
+        checkSpecials,
+        pct,
+        mode,
+        fromContained);
+  }
+
+  static boolean isProfileSelectionRejection(ValidationMessage message) {
+    return PROFILE_SELECTION_REJECTION_MESSAGE_ID.equals(message.getMessageId());
   }
 
   @Override
@@ -117,16 +177,10 @@ final class RecursiveInstanceValidator extends InstanceValidator {
     if (type.getProfileList().size() < 2) {
       return definition;
     }
-    var meta = child.getNamedChild("meta", false);
-    if (meta == null) {
+    var declaredProfiles = declaredProfiles(child);
+    if (declaredProfiles.isEmpty()) {
       return definition;
     }
-    var declaredProfiles =
-        meta.getChildrenByName("profile").stream()
-            .map(Element::getValue)
-            .filter(Objects::nonNull)
-            .distinct()
-            .toList();
     var allowedProfiles =
         type.getProfileList().stream().map(profile -> profile.getValue()).distinct().toList();
     var selectedProfiles =
@@ -160,6 +214,50 @@ final class RecursiveInstanceValidator extends InstanceValidator {
     }
     return isMinorPatchPair(declaredVersion, allowedVersion)
         && minorVersion(declaredVersion).equals(minorVersion(allowedVersion));
+  }
+
+  private static List<String> declaredProfiles(Element resource) {
+    var meta = resource.getNamedChild("meta", false);
+    if (meta == null) {
+      return List.of();
+    }
+    return meta.getChildrenByName("profile").stream()
+        .map(Element::getValue)
+        .filter(Objects::nonNull)
+        .distinct()
+        .toList();
+  }
+
+  private boolean isDeclaredProfileCompatible(
+      String declaredProfile, StructureDefinition targetProfile) {
+    if (profilesMatch(declaredProfile, targetProfile.getVersionedUrl())) {
+      return true;
+    }
+    if (targetProfile
+        .getUrl()
+        .equals("http://hl7.org/fhir/StructureDefinition/" + targetProfile.getType())) {
+      return true;
+    }
+
+    var currentProfile =
+        getContext()
+            .fetchResource(
+                StructureDefinition.class, declaredProfile, VersionResolutionRules.defaultRule());
+    Set<String> visitedBaseDefinitions = new HashSet<>();
+    while (currentProfile != null && currentProfile.hasBaseDefinition()) {
+      var baseDefinition = currentProfile.getBaseDefinition();
+      if (profilesMatch(baseDefinition, targetProfile.getVersionedUrl())) {
+        return true;
+      }
+      if (!visitedBaseDefinitions.add(baseDefinition)) {
+        return false;
+      }
+      currentProfile =
+          getContext()
+              .fetchResource(
+                  StructureDefinition.class, baseDefinition, VersionResolutionRules.defaultRule());
+    }
+    return false;
   }
 
   private static boolean isMinorPatchPair(String left, String right) {

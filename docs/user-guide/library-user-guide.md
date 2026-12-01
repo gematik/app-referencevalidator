@@ -91,7 +91,8 @@ var configuration =
 var packagesToLoad = new ArrayList<>(configuration.fhirRelease().packages());
 packagesToLoad.add("replace.with.implementation.guide#1.0.0");
 
-try (Validator validator = ValidatorFactory.withCustomPackages(configuration, packagesToLoad)) {
+try (Validator validator =
+    ValidatorFactory.withCustomPackages(moduleConfiguration, packagesToLoad)) {
   var resource = FhirResource.fromJson(Path.of("/path/to/resource.json"));
   var request = new ValidationRequest(resource);
   var options =
@@ -112,8 +113,18 @@ Replace the example package coordinate and profile canonical with values from th
 
 A validation module JAR contains module metadata and package declarations. Load the module, select the package group applicable to the input resource, then pass those packages and the FHIR core packages to the validator. The package selector uses the resource profile and, when declared by the module, the profile validity date.
 
+Module package selection uses only the main resource's `meta.profile`; it never falls back to a
+profile found only in an embedded resource. When validating a Bundle or Parameters resource with a
+module, embedded resources are recursively checked in the same context and package set as the
+parent. Carry the selected package-group name into `ValidationOptions` so configured embedded
+profile date rules can verify that the child selects that same group. If the root has no profile,
+selection is still unambiguous when the module declares exactly one package group; a module with
+multiple groups requires a root profile.
+
 ```java
 import de.gematik.refv.lib.fhir_context.entity.ValidationModuleIndex;
+import de.gematik.refv.lib.fhir_context.entity.ModuleProfilePolicy;
+import de.gematik.refv.lib.fhir_context.entity.ValidationPolicyConfiguration;
 import de.gematik.refv.lib.package_resolver.boundary.PackageResolverFactory;
 import de.gematik.refv.lib.validation.boundary.ValidationPackageSelector;
 import de.gematik.refv.lib.valmodule.boundary.ModuleLoader;
@@ -131,13 +142,39 @@ packageResolver.loadCore(configuration.fhirRelease());
 packageResolver.loadModulePackages(module.modulePath());
 var moduleIndex = new ValidationModuleIndex(module);
 var packageSelector = new ValidationPackageSelector(moduleIndex);
+var basePolicy = configuration.validationPolicy();
+var modulePolicy =
+    new ValidationPolicyConfiguration(
+        basePolicy.validationLevelPolicy(),
+        basePolicy.unknownCodeSystemsPolicy(),
+        basePolicy.exampleCodeSystemsUsagePolicy(),
+        basePolicy.exampleUrlsUsagePolicy(),
+        basePolicy.exampleRestReferencesPolicy(),
+        basePolicy.recursiveModePolicy(),
+        module.configuration().anyExtensionsAllowed()
+            ? ValidationPolicyConfiguration.AnyExtensionPolicy.ALLOWED
+            : ValidationPolicyConfiguration.AnyExtensionPolicy.DISALLOWED,
+        ModuleProfilePolicy.fromManifest(module.configuration()));
+var moduleConfiguration =
+    new ContextConfiguration(
+        configuration.fhirRelease(),
+        configuration.locale(),
+        configuration.displayBehavior(),
+        configuration.packageLoading(),
+        configuration.terminology(),
+        modulePolicy);
 
 var packagesToLoad = new ArrayList<>(configuration.fhirRelease().packages());
-packagesToLoad.addAll(
-    packageSelector.getPackagesForResource(resource, configuration.fhirRelease(), options));
+var packageSelection =
+    packageSelector.selectForResource(resource, configuration.fhirRelease(), options);
+packagesToLoad.addAll(packageSelection.packages());
+var validationOptions =
+    options.withSelectedPackageGroup(packageSelection.packageGroup().orElse(null));
 
-try (Validator validator = ValidatorFactory.withCustomPackages(configuration, packagesToLoad)) {
-  ValidationResult result = validator.validate(new ValidationRequest(resource), options);
+try (Validator validator =
+    ValidatorFactory.withCustomPackages(moduleConfiguration, packagesToLoad)) {
+  ValidationResult result =
+      validator.validate(new ValidationRequest(resource), validationOptions);
 }
 ```
 

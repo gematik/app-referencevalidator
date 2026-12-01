@@ -34,14 +34,21 @@ import de.gematik.refv.lib.exceptions.ProfileOutsideValidityPeriodException;
 import de.gematik.refv.lib.exceptions.UnsupportedProfileException;
 import de.gematik.refv.lib.fhir_context.entity.FhirRelease;
 import de.gematik.refv.lib.fhir_context.entity.ValidationModuleIndex;
+import de.gematik.refv.lib.validation.control.DefaultProfileValidityExtractor;
 import de.gematik.refv.lib.validation.entity.FhirResource;
 import de.gematik.refv.lib.validation.entity.ProfileCanonical;
 import de.gematik.refv.lib.validation.entity.ValidationOptions;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.Appender;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -84,42 +91,38 @@ class ProfileSelectionRequirementsTest {
       case "R3.3" -> {
         for (var type : List.of("Bundle", "Parameters")) {
           var field = type.equals("Bundle") ? "entry" : "parameter";
-          var first =
-              "{\"resourceType\":\"Patient\",\"meta\":{\"profile\":[\""
-                  + PROFILE
-                  + "|1.0\",\""
-                  + OVERRIDE
-                  + "|2.0\"]}}";
-          var second = patient.toString();
-          var nested =
+          var rootProfiled =
               FhirResource.fromJson(
                   "{\"resourceType\":\""
                       + type
-                      + "\",\""
+                      + "\",\"meta\":{\"profile\":[\""
+                      + PROFILE
+                      + "|1.0\"]},\""
                       + field
-                      + "\":[{\"resource\":"
-                      + first
-                      + "},{\"resource\":"
-                      + second
-                      + "}]}");
+                      + "\":[{\"resource\":{\"resourceType\":\"Patient\",\"meta\":{\"profile\":[\""
+                      + OVERRIDE
+                      + "|2.0\"]}}}]}");
           assertEquals(
               ProfileCanonical.fromCanonical(PROFILE + "|1.0"),
-              extractor.extractProfileValidity(nested, release, options, index).profileCanonical());
-          var missingFirst =
+              extractor
+                  .extractProfileValidity(rootProfiled, release, options, index)
+                  .profileCanonical());
+          var childOnlyProfiled =
               FhirResource.fromJson(
                   "{\"resourceType\":\""
                       + type
                       + "\",\""
                       + field
-                      + "\":[{\"resource\":{\"resourceType\":\"Patient\",\"id\":\"first\"}},"
-                      + "{\"resource\":"
-                      + second
-                      + "}]}");
+                      + "\":[{\"resource\":{\"resourceType\":\"Patient\",\"meta\":{\"profile\":[\""
+                      + PROFILE
+                      + "|1.0\"]}}}]}");
           assertInstanceOf(
               MissingProfileDefinitionException.class,
               assertThrows(
                       ParsingException.class,
-                      () -> extractor.extractProfileValidity(missingFirst, release, options, index))
+                      () ->
+                          extractor.extractProfileValidity(
+                              childOnlyProfiled, release, options, index))
                   .getCause());
         }
       }
@@ -167,21 +170,15 @@ class ProfileSelectionRequirementsTest {
       case "R3.8" -> {
         when(index.resolveProfileVersion(ProfileCanonical.fromCanonical(PROFILE + "|1.0")))
             .thenReturn(Optional.empty());
-        assertInstanceOf(
-            UnsupportedProfileException.class,
-            assertThrows(
-                    ParsingException.class,
-                    () -> extractor.extractProfileValidity(patient, release, options, index))
-                .getCause());
+        assertEquals(
+            ProfileCanonical.fromCanonical(PROFILE + "|1.0"),
+            extractor.extractProfileValidity(patient, release, options, index).profileCanonical());
         when(index.resolveProfileVersion(ProfileCanonical.fromCanonical(OVERRIDE)))
             .thenReturn(Optional.empty());
         var override = options(OVERRIDE, null);
-        assertInstanceOf(
-            UnsupportedProfileException.class,
-            assertThrows(
-                    ParsingException.class,
-                    () -> extractor.extractProfileValidity(patient, release, override, index))
-                .getCause());
+        assertEquals(
+            ProfileCanonical.fromCanonical(OVERRIDE),
+            extractor.extractProfileValidity(patient, release, override, index).profileCanonical());
       }
       case "R3.9" -> {
         var malformed = FhirResource.fromJson("{not JSON");
@@ -205,13 +202,50 @@ class ProfileSelectionRequirementsTest {
             NullPointerException.class,
             () -> extractor.extractProfileValidity(patient, release, options, null));
       }
+      case "R3.11" -> {
+        var profile = ProfileCanonical.fromCanonical(PROFILE + "|1.0");
+        when(index.resolveProfileVersion(profile)).thenReturn(Optional.empty());
+        when(index.errorOnUnknownProfile()).thenReturn(false);
+
+        var diagnostics = new ArrayList<String>();
+        var appender = mock(Appender.class);
+        when(appender.getName()).thenReturn("validation-profile-requirement");
+        when(appender.isStarted()).thenReturn(true);
+        doAnswer(
+                invocation -> {
+                  diagnostics.add(
+                      invocation.getArgument(0, LogEvent.class).getMessage().getFormattedMessage());
+                  return null;
+                })
+            .when(appender)
+            .append(any());
+
+        var logger = (Logger) LogManager.getLogger(DefaultProfileValidityExtractor.class);
+        var previousLevel = logger.getLevel();
+        logger.setLevel(Level.WARN);
+        logger.addAppender(appender);
+        try {
+          assertEquals(
+              profile,
+              extractor
+                  .extractProfileValidity(patient, release, options, index)
+                  .profileCanonical());
+          assertTrue(
+              diagnostics.stream()
+                  .anyMatch(
+                      message -> message.contains("continuing without module profile validation")));
+        } finally {
+          logger.removeAppender(appender);
+          logger.setLevel(previousLevel);
+        }
+      }
       default -> fail("Unexpected requirement " + requirement);
     }
   }
 
   static Stream<String> profileCases() {
     return Stream.of(
-        "R3.1", "R3.2", "R3.3", "R3.4", "R3.5", "R3.6", "R3.7", "R3.8", "R3.9", "R3.10");
+        "R3.1", "R3.2", "R3.3", "R3.4", "R3.5", "R3.6", "R3.7", "R3.8", "R3.9", "R3.10", "R3.11");
   }
 
   @DisplayName("R3.12 Resolves a short profile version to the highest declared patch")
@@ -271,13 +305,18 @@ class ProfileSelectionRequirementsTest {
       }
       case "R4.3" ->
           assertEquals(
-              Optional.of(LocalDate.of(2025, 1, 2)),
-              extract(patient(""), index("@2025-01-01T23:30:00Z")).validityDate());
+              Optional.of(LocalDate.of(2025, 1, 1)),
+              extract(patient(""), index("@2025-01-01")).validityDate());
       case "R4.4" ->
           assertEquals(
-              Optional.of(LocalDate.of(2025, 1, 1)),
-              extract(patient(""), index("@2025-01-01T23:30:00")).validityDate());
+              Optional.of(LocalDate.of(2025, 1, 2)),
+              extract(patient(""), index("@2025-01-01T23:30:00Z")).validityDate());
       case "R4.5" -> {
+        assertEquals(
+            Optional.of(LocalDate.of(2025, 1, 1)),
+            extract(patient(""), index("@2025-01-01T23:30:00")).validityDate());
+      }
+      case "R4.6" -> {
         var index = index(" ");
         for (var release : List.of(FhirRelease.asR4(), FhirRelease.asR5())) {
           for (var resource : patientsWithBirthDate(null)) {
@@ -293,7 +332,66 @@ class ProfileSelectionRequirementsTest {
   }
 
   static Stream<String> dateCases() {
-    return Stream.of("R4.1", "R4.2", "R4.3", "R4.4", "R4.5");
+    return Stream.of("R4.1", "R4.2", "R4.3", "R4.4", "R4.5", "R4.6");
+  }
+
+  @Test
+  void extractsProfileAndDateFromR4BundleContainingNestedInvoice() {
+    var resources =
+        List.of(
+            FhirResource.fromJson(
+                """
+                {"resourceType":"Bundle","meta":{"profile":["%s|1.0"]},"type":"collection",
+                 "entry":[
+                   {"resource":{"resourceType":"Composition","meta":{"profile":["http://example.org/Composition"]},"date":"2026-07-31"}},
+                   {"resource":{"resourceType":"Bundle","type":"collection",
+                    "entry":[{"resource":{"resourceType":"Invoice","status":"issued"}}]}}
+                 ]}
+                """
+                    .formatted(PROFILE)),
+            FhirResource.fromXml(
+                """
+                <Bundle xmlns="http://hl7.org/fhir">
+                  <meta><profile value="%s|1.0"/></meta><type value="collection"/>
+                  <entry><resource><Composition><meta><profile value="http://example.org/Composition"/></meta><date value="2026-07-31"/></Composition></resource></entry>
+                  <entry><resource><Bundle><type value="collection"/>
+                    <entry><resource><Invoice><status value="issued"/></Invoice></resource></entry>
+                  </Bundle></resource></entry>
+                </Bundle>
+                """
+                    .formatted(PROFILE)));
+    var index = index("Bundle.entry.resource.where(meta.profile.contains('Composition')).date");
+    for (var resource : resources) {
+      var validity = extract(resource, index, FhirRelease.asR4());
+      assertEquals(ProfileCanonical.fromCanonical(PROFILE + "|1.0"), validity.profileCanonical());
+      assertEquals(Optional.of(LocalDate.of(2026, 7, 31)), validity.validityDate());
+    }
+  }
+
+  @Test
+  void extractsProfileAndDateFromR4Invoice() {
+    var resources =
+        List.of(
+            FhirResource.fromJson(
+                """
+                {"resourceType":"Invoice","meta":{"profile":["%s|1.0"]},
+                 "status":"issued","date":"2026-07-31"}
+                """
+                    .formatted(PROFILE)),
+            FhirResource.fromXml(
+                """
+                <Invoice xmlns="http://hl7.org/fhir">
+                  <meta><profile value="%s|1.0"/></meta>
+                  <status value="issued"/><date value="2026-07-31"/>
+                </Invoice>
+                """
+                    .formatted(PROFILE)));
+    var index = index("Invoice.date");
+    for (var resource : resources) {
+      var validity = extract(resource, index, FhirRelease.asR4());
+      assertEquals(ProfileCanonical.fromCanonical(PROFILE + "|1.0"), validity.profileCanonical());
+      assertEquals(Optional.of(LocalDate.of(2026, 7, 31)), validity.validityDate());
+    }
   }
 
   @ParameterizedTest(name = "{0}")
@@ -313,7 +411,7 @@ class ProfileSelectionRequirementsTest {
                 Optional.of(
                     new ValidationModuleIndex.PackageGroupSelection(
                         "group", packages, List.of(), List.of())));
-        assertEquals(packages, selector.getPackagesForResource(resource, release, options));
+        assertEquals(packages, selector.selectForResource(resource, release, options).packages());
         verify(index).getPackageGroupForDate(PROFILE, "1.0", date);
         verify(index, never()).getFallbackPackageGroup(anyString(), anyString());
       }
@@ -328,18 +426,37 @@ class ProfileSelectionRequirementsTest {
           when(index.getValidityDateSource(PROFILE, "1.0")).thenReturn(Optional.of(expression));
           for (var birthDate : List.of("2025", "2025-07")) {
             for (var input : patientsWithBirthDate(birthDate)) {
-              assertEquals(packages, selector.getPackagesForResource(input, release, options));
+              assertEquals(
+                  packages, selector.selectForResource(input, release, options).packages());
             }
           }
         }
-        assertEquals(packages, selector.getPackagesForResource(patient(""), release, options));
+        assertEquals(
+            packages, selector.selectForResource(patient(""), release, options).packages());
         verify(index, atLeastOnce()).getFallbackPackageGroup(PROFILE, "1.0");
         verify(index, never()).getPackageGroupForDate(anyString(), anyString(), any());
       }
-      case "R5.3" ->
-          assertThrows(
-              ProfileOutsideValidityPeriodException.class,
-              () -> selector.getPackagesForResource(resource, release, options));
+      case "R5.3" -> {
+        assertThrows(
+            ProfileOutsideValidityPeriodException.class,
+            () -> selector.selectForResource(resource, release, options));
+        when(index.getValidityDateSource(PROFILE, "1.0")).thenReturn(Optional.empty());
+        when(index.getFallbackPackageGroup(PROFILE, "1.0")).thenReturn(Optional.empty());
+        var profilelessResource = patient("");
+        assertThrows(
+            ProfileOutsideValidityPeriodException.class,
+            () -> selector.selectForResource(profilelessResource, release, options));
+        when(index.getValidityDateSource(PROFILE, "1.0"))
+            .thenReturn(Optional.of("Patient.birthDate"));
+        when(index.getPackageGroupForDate(PROFILE, "1.0", date))
+            .thenReturn(
+                Optional.of(
+                    new ValidationModuleIndex.PackageGroupSelection(
+                        "empty-group", List.of(), List.of(), List.of())));
+        assertThrows(
+            ProfileOutsideValidityPeriodException.class,
+            () -> selector.selectForResource(resource, release, options));
+      }
       case "R5.4" -> {
         var ignored =
             new ValidationOptions(
@@ -347,13 +464,13 @@ class ProfileSelectionRequirementsTest {
                 null,
                 ValidationOptions.ValidationMessagesFilterStrategy.KEEP_ALL,
                 ValidationOptions.ProfileValidityPeriodCheckStrategy.IGNORE);
-        assertEquals(List.of(), selector.getPackagesForResource(resource, release, ignored));
+        assertEquals(List.of(), selector.selectForResource(resource, release, ignored).packages());
       }
       case "R5.5" -> {
         var uninitialized = new ValidationPackageSelector();
         assertThrows(
             NullPointerException.class,
-            () -> uninitialized.getPackagesForResource(resource, release, options));
+            () -> uninitialized.selectForResource(resource, release, options));
       }
       case "R5.6" -> {
         var missing = FhirResource.fromJson("{\"resourceType\":\"Patient\"}");
@@ -361,10 +478,27 @@ class ProfileSelectionRequirementsTest {
             MissingProfileDefinitionException.class,
             assertThrows(
                     ParsingException.class,
-                    () -> selector.getPackagesForResource(missing, release, options))
+                    () -> selector.selectForResource(missing, release, options))
                 .getCause());
         verify(index, never()).getPackageGroupForDate(anyString(), anyString(), any());
         verify(index, never()).getFallbackPackageGroup(anyString(), anyString());
+      }
+      case "R5.7" -> {
+        var unsupported = ProfileCanonical.fromCanonical(OVERRIDE + "|2.0");
+        when(index.resolveProfileVersion(unsupported)).thenReturn(Optional.empty());
+        when(index.errorOnUnknownProfile()).thenReturn(false);
+        when(index.isProfileVersionDefined(unsupported)).thenReturn(false);
+        assertTrue(
+            selector
+                .selectForResource(
+                    FhirResource.fromJson(
+                        "{\"resourceType\":\"Patient\",\"meta\":{\"profile\":[\""
+                            + unsupported.value()
+                            + "\"]}}"),
+                    release,
+                    options)
+                .packages()
+                .isEmpty());
       }
       case "R5.8" -> {
         var shortProfile = ProfileCanonical.fromCanonical(PROFILE + "|1.0");
@@ -375,15 +509,42 @@ class ProfileSelectionRequirementsTest {
                 Optional.of(
                     new ValidationModuleIndex.PackageGroupSelection(
                         "group", packages, List.of(), List.of())));
-        assertEquals(packages, selector.getPackagesForResource(patient(""), release, options));
+        assertEquals(
+            packages, selector.selectForResource(patient(""), release, options).packages());
         verify(index).getFallbackPackageGroup(PROFILE, "1.0.3");
+      }
+      case "R5.9" -> {
+        var profilelessBundle =
+            FhirResource.fromJson(
+                """
+                {"resourceType":"Bundle","type":"collection","entry":[{"resource":{
+                  "resourceType":"Patient","meta":{"profile":["%s|1.0"]}
+                }}]}
+                """
+                    .formatted(PROFILE));
+        var soleGroup =
+            new ValidationModuleIndex.PackageGroupSelection(
+                "only-group", packages, List.of(), List.of());
+        when(index.getSolePackageGroup()).thenReturn(Optional.of(soleGroup));
+
+        var selection = selector.selectForResource(profilelessBundle, release, options);
+        assertEquals(Optional.of("only-group"), selection.packageGroup());
+        assertEquals(packages, selection.packages());
+        verify(index, never()).resolveProfileVersion(any(ProfileCanonical.class));
+
+        when(index.getSolePackageGroup()).thenReturn(Optional.empty());
+        var failure =
+            assertThrows(
+                ParsingException.class,
+                () -> selector.selectForResource(profilelessBundle, release, options));
+        assertInstanceOf(MissingProfileDefinitionException.class, failure.getCause());
       }
       default -> fail("Unexpected requirement " + requirement);
     }
   }
 
   static Stream<String> packageCases() {
-    return Stream.of("R5.1", "R5.2", "R5.3", "R5.4", "R5.5", "R5.6", "R5.8");
+    return Stream.of("R5.1", "R5.2", "R5.3", "R5.4", "R5.5", "R5.6", "R5.7", "R5.8", "R5.9");
   }
 
   static ValidationModuleIndex index(String locator) {

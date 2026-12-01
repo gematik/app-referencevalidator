@@ -38,8 +38,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <ul>
  *   <li>{@link #packageGroups()} — named, date-free sets of packages ("what gets loaded")
- *   <li>{@link #profileFamilies()} — profiles with versioned package-group timelines ("when does
- *       which group apply")
+ *   <li>{@link #profileFamilies()} — canonical bases with versioned package-group timelines ("when
+ *       does which group apply")
  *   <li>{@link #messageTransformations()} — reusable severity-rewrite rules referenced by name from
  *       package groups
  * </ul>

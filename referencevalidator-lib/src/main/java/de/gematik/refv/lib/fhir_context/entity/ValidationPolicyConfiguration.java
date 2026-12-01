@@ -116,8 +116,9 @@ public record ValidationPolicyConfiguration(
    * the same traversal and owning Bundle or Parameters scope. When a child meta.profile matches one
    * or more parent-allowed profile alternatives, those matching alternatives are selected rather
    * than validating unrelated choices. Parent structural constraints and slice checks remain
-   * enabled. Contained resources remain part of their owning resource's validation. If {@link
-   * RecursiveModePolicy#ALLOWED} is selected, it may increase time and memory consumption.
+   * enabled. Contained resources remain part of their owning resource's validation. A loaded
+   * validation module always enables this recursive validation so embedded profiles are checked
+   * against the parent's package context.
    */
   public enum RecursiveModePolicy {
     ALLOWED,

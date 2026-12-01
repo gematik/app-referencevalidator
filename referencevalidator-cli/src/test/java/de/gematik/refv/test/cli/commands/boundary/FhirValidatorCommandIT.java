@@ -75,10 +75,10 @@ class FhirValidatorCommandIT {
   }
 
   @DisplayName(
-      "Given an invalid resource, when validating, then the command fails with exit code 1")
+      "Given a resource with an invalid core value, when validating, then the command fails with exit code 1")
   @Test
   void expectInvalidResourceFailsValidation() throws IOException {
-    // Given a validation module and an invalid FHIR resource (required name missing)
+    // Given a validation module and an invalid FHIR core value
     final Path resource = writeResource(patientJson(false));
 
     // When the validation is executed
@@ -264,7 +264,11 @@ class FhirValidatorCommandIT {
       %s
     }
     """
-        .formatted(PROFILE_URL, withName ? ", \"name\": [ { \"family\": \"Doe\" } ]" : "");
+        .formatted(
+            PROFILE_URL,
+            withName
+                ? ", \"name\": [ { \"family\": \"Doe\" } ]"
+                : ", \"gender\": \"not-a-valid-gender\"");
   }
 
   private static String invalidPatientJson() {

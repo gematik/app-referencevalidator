@@ -55,8 +55,8 @@ import org.jspecify.annotations.Nullable;
  * <p>Resolution rules (mirroring the configuration specification):
  *
  * <ol>
- *   <li>Canonicals without a version are served by the family's explicitly declared {@code
- *       defaultVersion} (registered under {@link ProfileCanonical#DEFAULT_VERSION} at build time).
+ *   <li>Canonicals without a version use the family's explicit {@code defaultVersion}; absent that,
+ *       the sole declared version or highest numeric semantic version.
  *   <li>With a reference date, the first period (declaration order) containing the date wins.
  *       Overlapping periods are allowed, declaration order is the priority.
  *   <li>Without a reference date, the single open-ended period is used and if every period is
@@ -205,9 +205,8 @@ public final class ValidationModuleIndex {
   }
 
   /**
-   * Resolves a requested canonical to the module's effective supported version. An exact version
-   * takes precedence. A numeric {@code X.Y} may resolve to the highest declared {@code X.Y.Z} patch
-   * version; a versionless canonical uses the family's default.
+   * Resolves a requested canonical to the version used for profile validation. An explicit patch
+   * version remains unchanged when the manifest declares its {@code X.Y} routing version.
    *
    * @param profile canonical and requested version
    * @return the canonical with its effective version, or empty when unsupported
@@ -218,11 +217,16 @@ public final class ValidationModuleIndex {
     return moduleProfilePolicy.resolveProfileVersion(profile);
   }
 
+  /** Resolves a profile to the manifest version key used to select its package group. */
+  public @NonNull Optional<ProfileCanonical> resolveRoutingVersion(
+      @NonNull ProfileCanonical profile) {
+    Objects.requireNonNull(profile, INVALID_PROFILE_URL);
+    return moduleProfilePolicy.resolveRoutingVersion(profile);
+  }
+
   /**
-   * Resolves a profile canonical to its validity timeline. Exact versions take precedence; numeric
-   * {@code X.Y} requests may resolve to the highest declared {@code X.Y.Z} patch. Versionless
-   * canonicals use the family's {@code defaultVersion}; undeclared names may use the canonical-base
-   * prefix fallback.
+   * Resolves a profile canonical to its validity timeline. Explicit {@code X.Y.Z} profile versions
+   * can use a declared {@code X.Y} package timeline without changing the requested profile version.
    *
    * @param profileUrl profile canonical URL
    * @param version requested profile version, or null/blank for the family's default
@@ -232,7 +236,7 @@ public final class ValidationModuleIndex {
       @NonNull String profileUrl, @Nullable String version) {
     Objects.requireNonNull(profileUrl, INVALID_PROFILE_URL);
     var resolvedProfile =
-        moduleProfilePolicy.resolveProfileVersion(
+        moduleProfilePolicy.resolveRoutingVersion(
             new ProfileCanonical(java.net.URI.create(profileUrl), version));
     if (resolvedProfile.isEmpty()) {
       return Optional.empty();
@@ -287,6 +291,24 @@ public final class ValidationModuleIndex {
         .map(ValidationModuleIndex::selectionOf);
   }
 
+  /**
+   * Returns the package group when the module declares exactly one, independent of profile
+   * metadata. Used for profileless resources without inferring a package choice from embedded
+   * profiles.
+   */
+  public Optional<PackageGroupSelection> getSolePackageGroup() {
+    if (validationModule.configuration().packageGroups().size() != 1) {
+      return Optional.empty();
+    }
+    var entry = validationModule.configuration().packageGroups().entrySet().iterator().next();
+    return Optional.of(
+        new PackageGroupSelection(
+            entry.getKey(),
+            entry.getValue().packages(),
+            transformationIdsOf(validationModule.configuration(), entry.getKey()),
+            transformationsOf(validationModule.configuration(), entry.getKey())));
+  }
+
   /** The FHIRPath expression used to extract the reference date for the profile version. */
   public Optional<String> getValidityDateSource(
       @NonNull String profileUrl, @Nullable String version) {
@@ -318,9 +340,7 @@ public final class ValidationModuleIndex {
   }
 
   /**
-   * Resolves an undeclared profile via the canonical-base prefix fallback. The version is
-   * normalized as usual (null/blank → the family's {@code defaultVersion}); resolution fails if the
-   * family declares no default version or the requested version is unknown. Undeclared profiles
+   * Resolves an undeclared profile via the canonical-base prefix fallback. Undeclared profiles
    * carry no validity date source.
    */
   private Optional<ResolvedVersion> resolveByFamilyPrefix(
@@ -489,15 +509,20 @@ public final class ValidationModuleIndex {
         period.messageTransformations());
   }
 
-  private static List<String> transformationIdsOf(
+  private static @NonNull List<String> transformationIdsOf(
       @NonNull ValidationModuleManifest configuration, @NonNull String groupName) {
-    return configuration.packageGroups().get(groupName).messageTransformations();
+    var transformationIds = configuration.packageGroups().get(groupName).messageTransformations();
+    return transformationIds == null ? List.of() : transformationIds;
   }
 
-  private static List<MessageTransformation> transformationsOf(
+  private static @NonNull List<MessageTransformation> transformationsOf(
       @NonNull ValidationModuleManifest configuration, @NonNull String groupName) {
     final var group = configuration.packageGroups().get(groupName);
-    return group.messageTransformations().stream()
+    var transformationIds = group.messageTransformations();
+    if (transformationIds == null || transformationIds.isEmpty()) {
+      return List.of();
+    }
+    return transformationIds.stream()
         .flatMap(
             name -> configuration.messageTransformations().getOrDefault(name, List.of()).stream())
         .toList();

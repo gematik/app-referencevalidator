@@ -109,26 +109,43 @@ own `version` is chosen by its publisher.
   such as `dummy.ig-1.0.0.tgz` or a package coordinate such as `dummy.ig#1.0.0`.
 - **`profileFamilies`** connect profile canonicals to package groups. A family has a
   `canonicalBase`, optional `defaultVersion`, supported `versions`, and optional per-profile
-  settings. A profile name is appended to the base URL to form its canonical.
+  settings. A profile name is appended to the base URL to form its canonical. The package group
+  for a file is selected from the main resource's `meta.profile` (or an explicit profile override),
+  never from a profile found only in an embedded resource. Only one main-resource profile is
+  currently supported for package selection.
+- If the main resource has no profile and the module declares exactly one `packageGroup`, that
+  group is used without inspecting embedded profiles. With multiple package groups, a root profile
+  is required to select the applicable dependencies.
 - A version's ordered `groups` list maps validity periods to package groups. `validFrom` and
   `validTill` are inclusive. The first matching period wins. An entry without `validTill` is
   open-ended and is used when no reference date can be determined. If all periods are closed and
   the resource has no usable date, selection fails.
 - `profiles.<profile-name>.validityDateSource` is an optional FHIRPath expression used to obtain a
-  reference date from a resource. `validityDateSourceByVersion` can override it for particular
-  versions. Leave the profile settings empty (`{}`) if no date is needed.
+  reference date from that resource. `validityDateSourceByVersion` can override it for particular
+  versions. For root selection, the expression is evaluated against the main resource. For an
+  embedded resource with an explicitly configured date source, it is evaluated against that
+  embedded resource too; the resulting date must select the same package group as the parent or
+  validation fails. Embedded resources never cause another package group to be loaded. Leave the
+  profile settings empty (`{}`) if no date is needed.
+  A `dateTime` with day precision (`YYYY-MM-DD`) is a usable date for both root and embedded
+  extraction. Values with only year or month precision are not sufficiently precise.
 - `errorOnUnknownProfile`, `anyExtensionsAllowed`, and `requireExpansionBeforeValidation` control
-  validation policy. When `errorOnUnknownProfile` is `true`, a profile canonical or version not
-  supported by the module is a validation error. When it is `false`, validation reports a warning,
-  continues with core validation and any other available checks, and does not claim that
-  module-specific validation was applied to that profile. A version supplied in the resource must
-  match a version supported by the module, except that a numeric `X.Y` may resolve to a declared
-  `X.Y.Z` patch. An exact declared version takes precedence; otherwise, the highest matching patch
-  is selected. Other unsupported versions are unknown even when their canonical base is supported.
-  During validation, the context aliases the selected loaded definition under the requested `X.Y`
-  canonical on a deep copy, leaving the full-version definition and its constraints unchanged. A
-  profile declared by the module but whose definition is missing from the loaded packages remains
-  an error under either setting. `ignoredCodeSystems` and `ignoredValueSets` list
+  validation policy. When `errorOnUnknownProfile` is `true`, a requested profile or version that
+  is not available in the loaded FHIR context is an error. When it is `false`, validation reports
+  a warning and continues with core FHIR validation; it does not claim that profile-specific
+  validation was applied. Profiles found in embedded resources are resolved against the same
+  context and packages as the parent, including transitive package dependencies. They need not be
+  listed as profile families unless the module needs their package-routing or date rules.
+- Profile-family versions are package-routing versions, and need not equal a package's version or
+  every `StructureDefinition.version` in that package. An exact declared version takes precedence.
+  A requested `X.Y.Z` can use a declared `X.Y` timeline for package selection, while the requested
+  `X.Y.Z` remains the profile version checked in the loaded context. A requested `X.Y` can resolve
+  to the highest declared `X.Y.Z` patch. For a versionless canonical, `defaultVersion` wins; if
+  absent, a single declared version is used, or the highest numeric semantic version when several
+  are declared. In the loaded context, if that default is not available for a particular profile,
+  the highest loaded semantic version of that profile that is declared by the family is used.
+  Validation still requires the actual requested/selected profile definition to be available in
+  the context. `ignoredCodeSystems` and `ignoredValueSets` list
   terminology canonicals to ignore. Use these when necessary, since they affect the validation
   behavior.
 - At runtime, the CLI projects the manifest's profile support and `errorOnUnknownProfile` setting
