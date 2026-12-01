@@ -46,6 +46,7 @@ import org.jspecify.annotations.Nullable;
  * @param suppressionRules module-declared rules suppressing known false-positive messages
  * @param ignoredCodeSystems CodeSystem canonicals whose validation errors are informational
  * @param ignoredValueSets ValueSet canonicals whose validation errors are informational
+ * @param selectedPackageGroup package group selected for the root resource, or null when none
  */
 public record ValidationOptions(
     @Nullable ProfileCanonical profileToValidate,
@@ -55,12 +56,35 @@ public record ValidationOptions(
     @Nullable List<MessageTransformation> messageTransformations,
     @Nullable List<SuppressionRule> suppressionRules,
     @Nullable List<String> ignoredCodeSystems,
-    @Nullable List<String> ignoredValueSets) {
+    @Nullable List<String> ignoredValueSets,
+    @Nullable String selectedPackageGroup) {
 
   public enum ValidationMessagesFilterStrategy {
     KEEP_ALL,
     KEEP_ERRORS_ONLY,
     KEEP_ERRORS_AND_WARNINGS_ONLY
+  }
+
+  /** Constructor retained for callers that do not supply the selected package group. */
+  public ValidationOptions(
+      ProfileCanonical profileToValidate,
+      Pattern profileFilterRegex,
+      ValidationMessagesFilterStrategy validationMessagesFilterStrategy,
+      ProfileValidityPeriodCheckStrategy profileValidityPeriodCheckStrategy,
+      List<MessageTransformation> messageTransformations,
+      List<SuppressionRule> suppressionRules,
+      List<String> ignoredCodeSystems,
+      List<String> ignoredValueSets) {
+    this(
+        profileToValidate,
+        profileFilterRegex,
+        validationMessagesFilterStrategy,
+        profileValidityPeriodCheckStrategy,
+        messageTransformations,
+        suppressionRules,
+        ignoredCodeSystems,
+        ignoredValueSets,
+        null);
   }
 
   public enum ProfileValidityPeriodCheckStrategy {
@@ -98,7 +122,8 @@ public record ValidationOptions(
         messageTransformations,
         suppressionRules,
         List.of(),
-        List.of());
+        List.of(),
+        null);
   }
 
   /** Constructor with empty suppression rules and message transformations. */
@@ -115,7 +140,21 @@ public record ValidationOptions(
         List.of(),
         List.of(),
         List.of(),
-        List.of());
+        List.of(),
+        null);
+  }
+
+  public ValidationOptions withSelectedPackageGroup(@Nullable String packageGroup) {
+    return new ValidationOptions(
+        profileToValidate,
+        profileFilterRegex,
+        validationMessagesFilterStrategy,
+        profileValidityPeriodCheckStrategy,
+        messageTransformations,
+        suppressionRules,
+        ignoredCodeSystems,
+        ignoredValueSets,
+        packageGroup);
   }
 
   public static ValidationOptions defaultConfiguration() {

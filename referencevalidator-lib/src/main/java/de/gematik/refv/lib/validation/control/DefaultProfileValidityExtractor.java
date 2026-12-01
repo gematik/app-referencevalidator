@@ -33,6 +33,8 @@ import de.gematik.refv.lib.exceptions.UnsupportedProfileException;
 import de.gematik.refv.lib.fhir_context.entity.ContextConfiguration;
 import de.gematik.refv.lib.fhir_context.entity.FhirRelease;
 import de.gematik.refv.lib.fhir_context.entity.ProfileValidity;
+import de.gematik.refv.lib.fhir_context.entity.R4Version;
+import de.gematik.refv.lib.fhir_context.entity.R5Version;
 import de.gematik.refv.lib.fhir_context.entity.ValidationModuleIndex;
 import de.gematik.refv.lib.validation.boundary.ProfileValidityExtractor;
 import de.gematik.refv.lib.validation.entity.FhirResource;
@@ -43,13 +45,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Date;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TimeZone;
 import java.util.regex.Pattern;
+import org.hl7.fhir.instance.model.api.IAnyResource;
 import org.hl7.fhir.model.ModelContext;
 import org.hl7.fhir.model.core.BaseDateTimeType;
-import org.hl7.fhir.model.core.Bundle;
-import org.hl7.fhir.model.core.Parameters;
 import org.hl7.fhir.model.core.Resource;
 import org.hl7.fhir.services.fhirpath.FHIRPathEngine;
 import org.hl7.fhir.standalone.context.SimpleWorkerContext;
@@ -63,6 +66,7 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
   private static final Logger log = LoggerFactory.getLogger(DefaultProfileValidityExtractor.class);
 
   private final FHIRPathEngine fhirPathEngine;
+  private final org.hl7.fhir.r4.fhirpath.FHIRPathEngine r4FhirPathEngine;
 
   /**
    * Default constructor. Internally creates a new {@link FHIRPathEngine} instance to be used for
@@ -70,6 +74,7 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
    */
   public DefaultProfileValidityExtractor() {
     this.fhirPathEngine = createFhirPathEngine();
+    this.r4FhirPathEngine = createR4FhirPathEngine();
   }
 
   /**
@@ -98,7 +103,7 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
     Objects.requireNonNull(validationOptions, "The Validation Options cannot be null");
     Objects.requireNonNull(validationModuleIndex, "The Module Index cannot be null");
     try {
-      final Resource resource = parseResource(fhirResource, fhirRelease);
+      final IAnyResource resource = parseResource(fhirResource, fhirRelease);
       var profileInResource = extractProfileFromResource(resource);
       if (profileInResource.isEmpty()) {
         throw new MissingProfileDefinitionException(
@@ -123,64 +128,27 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
       }
       throw new ParsingException(
           "Failed to parse or resolve the FHIR resource profile: " + details, e);
-    } finally {
-      try {
-        fhirResource.inputStream().close();
-      } catch (IOException _) {
-        log.warn("Failed to close the resource stream: {}", fhirResource);
-      }
     }
   }
 
-  private @NonNull Optional<String> extractProfileFromResource(@NonNull Resource parsedResource) {
-
-    if (parsedResource.hasMeta() && parsedResource.getMeta().hasProfile()) {
-      if (parsedResource.getMeta().getProfile().size() > 1) {
+  private @NonNull Optional<String> extractProfileFromResource(
+      @NonNull IAnyResource parsedResource) {
+    var hasProfile =
+        switch (parsedResource) {
+          case org.hl7.fhir.r4.model.Resource r4 -> r4.hasMeta() && r4.getMeta().hasProfile();
+          case Resource current -> current.hasMeta() && current.getMeta().hasProfile();
+          default -> throw new IllegalArgumentException("Unsupported FHIR resource model");
+        };
+    if (hasProfile) {
+      var profiles = parsedResource.getMeta().getProfile();
+      if (profiles.size() > 1) {
         throw new UnsupportedProfileException("Multiple Profiles detected for resource");
       }
-      var profile = parsedResource.getMeta().getProfile().getFirst();
+      var profile = profiles.getFirst();
       log.debug("Found profile: {}", profile.getValue());
       return Optional.of(profile.getValue());
     }
-    Optional<String> containedProfile = Optional.empty();
-    if (parsedResource instanceof Bundle bundle) {
-      containedProfile = extractProfileFromBundle(bundle);
-    } else if (parsedResource instanceof Parameters parameters) {
-      containedProfile = extractProfileFromParameters(parameters);
-    }
-    if (containedProfile.isPresent()) {
-      return containedProfile;
-    }
-
     log.debug("No profiles detected from resource");
-    return Optional.empty();
-  }
-
-  private Optional<String> extractProfileFromBundle(Bundle bundle) {
-    for (var entry : bundle.getEntryList()) {
-      if (entry.hasResource()) {
-        return extractSingleProfileFromResource(entry.getResource());
-      }
-    }
-    return Optional.empty();
-  }
-
-  private Optional<String> extractProfileFromParameters(Parameters parameters) {
-    for (var entry : parameters.getParameterList()) {
-      if (entry.hasResource()) {
-        return extractSingleProfileFromResource(entry.getResource());
-      }
-    }
-    return Optional.empty();
-  }
-
-  private Optional<String> extractSingleProfileFromResource(@NonNull Resource resource) {
-    if (resource.hasMeta() && resource.getMeta().hasProfile()) {
-      final var profile = resource.getMeta().getProfile().getFirst();
-      if (profile != null) {
-        return Optional.of(profile.getValue());
-      }
-    }
     return Optional.empty();
   }
 
@@ -192,15 +160,20 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
     return !profileFilterRegex.matcher(profileInResource.toString()).find();
   }
 
-  private Resource parseResource(
+  private IAnyResource parseResource(
       @NonNull FhirResource fhirResource, @NonNull FhirRelease fhirRelease) throws IOException {
-    final Resource resource;
-    if (fhirResource instanceof JsonFhirResource jsonFhirResource) {
-      resource = parseJsonToResource(jsonFhirResource.inputStream(), fhirRelease.alias());
-    } else {
-      resource = parseXmlToResource(fhirResource.inputStream(), fhirRelease.alias());
+    try (var input = fhirResource.inputStream()) {
+      return switch (fhirRelease) {
+        case R4Version _ ->
+            fhirResource instanceof JsonFhirResource
+                ? new org.hl7.fhir.r4.formats.JsonParser().parse(input)
+                : new org.hl7.fhir.r4.formats.XmlParser().parse(input);
+        case R5Version r5 ->
+            fhirResource instanceof JsonFhirResource
+                ? parseJsonToResource(input, r5.alias())
+                : parseXmlToResource(input, r5.alias());
+      };
     }
-    return resource;
   }
 
   private @NonNull ProfileCanonical getProfileForValidation(
@@ -240,8 +213,10 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
       return resolvedProfile.get();
     }
     if (validationModuleIndex.errorOnUnknownProfile()) {
-      throw new UnsupportedProfileException(
-          "The profile specified in the resource is not supported: " + profile.value());
+      log.debug(
+          "Profile {} has no module package mapping; deferring availability checks to the FHIR context",
+          profile.value());
+      return profile;
     }
     if (log.isWarnEnabled()) {
       log.warn(
@@ -252,7 +227,7 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
   }
 
   private Optional<LocalDate> findDateInResourceByConfiguredLocator(
-      @NonNull Resource resource,
+      @NonNull IAnyResource resource,
       @NonNull ProfileCanonical fhirProfile,
       @NonNull ValidationModuleIndex validationModuleIndex) {
     var dateSource =
@@ -277,35 +252,40 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
    * @return an Optional object with the found LocalDate, if present
    */
   private Optional<LocalDate> findCreationDate(
-      @NonNull Resource resource, @NonNull String expression) {
+      @NonNull IAnyResource resource, @NonNull String expression) {
     if (expression.isBlank()) {
       throw new IllegalArgumentException(
           "Invalid arguments provided for the evaluation of date validity");
     }
     try {
-      var foundPaths = fhirPathEngine.evaluate(resource, expression);
+      var foundPaths =
+          switch (resource) {
+            case org.hl7.fhir.r4.model.Resource r4 -> r4FhirPathEngine.evaluate(r4, expression);
+            case Resource current -> fhirPathEngine.evaluate(current, expression);
+            default -> throw new IllegalArgumentException("Unsupported FHIR resource model");
+          };
       if (foundPaths == null || foundPaths.size() != 1) {
         return Optional.empty();
       }
-
-      if (!(foundPaths.getFirst() instanceof BaseDateTimeType creationDate)) {
-        return Optional.empty();
-      }
-
-      if (creationDate.getPrecision() == TemporalPrecisionEnum.YEAR
-          || creationDate.getPrecision() == TemporalPrecisionEnum.MONTH
-          || creationDate.getValue() == null) {
-        return Optional.empty();
-      }
-
-      if (creationDate.getTimeZone() == null) {
-        return Optional.of(
-            LocalDate.of(
-                creationDate.getYear(), creationDate.getMonth() + 1, creationDate.getDay()));
-      }
-
-      return Optional.of(
-          LocalDate.ofInstant(creationDate.getValue().toInstant(), ZoneId.of("Europe/Berlin")));
+      return switch (foundPaths.getFirst()) {
+        case org.hl7.fhir.r4.model.BaseDateTimeType date ->
+            toLocalDate(
+                date.getPrecision(),
+                date.getValue(),
+                date.getTimeZone(),
+                date.getYear(),
+                date.getMonth(),
+                date.getDay());
+        case BaseDateTimeType date ->
+            toLocalDate(
+                date.getPrecision(),
+                date.getValue(),
+                date.getTimeZone(),
+                date.getYear(),
+                date.getMonth(),
+                date.getDay());
+        default -> Optional.empty();
+      };
     } catch (Exception e) {
       log.debug(
           "Could not extract a usable validity date using expression '{}', continuing without a date",
@@ -313,6 +293,24 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
           e);
       return Optional.empty();
     }
+  }
+
+  private Optional<LocalDate> toLocalDate(
+      TemporalPrecisionEnum precision,
+      Date value,
+      TimeZone timeZone,
+      Integer year,
+      Integer month,
+      Integer day) {
+    if (precision == TemporalPrecisionEnum.YEAR
+        || precision == TemporalPrecisionEnum.MONTH
+        || value == null) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        timeZone == null
+            ? LocalDate.of(year, month + 1, day)
+            : LocalDate.ofInstant(value.toInstant(), ZoneId.of("Europe/Berlin")));
   }
 
   /**
@@ -352,6 +350,16 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
       return new FHIRPathEngine(context);
     } catch (IOException e) {
       throw new InitializationException("Failed to create FHIRPathEngine", e);
+    }
+  }
+
+  @SuppressWarnings("removal")
+  private org.hl7.fhir.r4.fhirpath.FHIRPathEngine createR4FhirPathEngine() {
+    try {
+      return new org.hl7.fhir.r4.fhirpath.FHIRPathEngine(
+          org.hl7.fhir.r4.context.SimpleWorkerContext.fromNothing());
+    } catch (IOException e) {
+      throw new InitializationException("Failed to create R4 FHIRPathEngine", e);
     }
   }
 }

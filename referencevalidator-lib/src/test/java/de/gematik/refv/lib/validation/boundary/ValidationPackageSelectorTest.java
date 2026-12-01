@@ -24,6 +24,8 @@
  */
 package de.gematik.refv.lib.validation.boundary;
 
+import de.gematik.refv.lib.exceptions.MissingProfileDefinitionException;
+import de.gematik.refv.lib.exceptions.ParsingException;
 import de.gematik.refv.lib.fhir_context.entity.FhirRelease;
 import de.gematik.refv.lib.fhir_context.entity.ValidationModuleIndex;
 import de.gematik.refv.lib.validation.entity.FhirResource;
@@ -66,24 +68,80 @@ class ValidationPackageSelectorTest {
                 + "/MyProfile|1.0\"]}}");
     final var packageCategories =
         Assertions.assertDoesNotThrow(() ->
-            selector.getPackagesForResource(
-                resource, FhirRelease.asR4(), ValidationOptions.defaultConfiguration()));
+            selector
+                .selectForResource(
+                    resource, FhirRelease.asR4(), ValidationOptions.defaultConfiguration())
+                .packages());
     Assertions.assertNotNull(packageCategories);
     Assertions.assertFalse(packageCategories.isEmpty());
   }
 
   @DisplayName(
-      "Given a resource without a profile, when selecting dependencies, then an exception is thrown")
+      "Given a profileless resource and a module with one package group, when selecting dependencies, then that group is used without inspecting embedded profiles")
   @Test
-  void expectMissingProfileThrows() {
+  void expectProfilelessResourceUsesTheSolePackageGroup() {
     final var index = indexWithRemotePackages("MyProfile");
     final var selector = new ValidationPackageSelector(index);
-    final var resource = FhirResource.fromJson("{\"resourceType\":\"Patient\"}");
-    Assertions.assertThrows(
-        Exception.class,
-        () ->
-            selector.getPackagesForResource(
-                resource, FhirRelease.asR4(), ValidationOptions.defaultConfiguration()));
+    final var resource =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Bundle","type":"collection","entry":[{"resource":{
+              "resourceType":"Patient","meta":{"profile":["%s/MyProfile|1.0"]}
+            }}]}
+            """
+                .formatted(BASE));
+    final var selection =
+        selector.selectForResource(
+            resource, FhirRelease.asR4(), ValidationOptions.defaultConfiguration());
+
+    Assertions.assertEquals("g1", selection.packageGroup().orElseThrow());
+    Assertions.assertEquals(List.of("hl7.fhir.r4.core#4.0.1"), selection.packages());
+  }
+
+  @DisplayName(
+      "Given a profileless resource and multiple package groups, when a child has a profile, then package selection still fails")
+  @Test
+  void expectProfilelessResourceDoesNotUseEmbeddedProfileToSelectAGroup() {
+    final var index = indexWithMultiplePackageGroups("MyProfile");
+    final var selector = new ValidationPackageSelector(index);
+    final var resource =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Bundle","type":"collection","entry":[{"resource":{
+              "resourceType":"Patient","meta":{"profile":["%s/MyProfile|1.0"]}
+            }}]}
+            """
+                .formatted(BASE));
+    var release = FhirRelease.asR4();
+    var options = ValidationOptions.defaultConfiguration();
+
+    var exception =
+        Assertions.assertThrows(
+            ParsingException.class, () -> selector.selectForResource(resource, release, options));
+    Assertions.assertInstanceOf(MissingProfileDefinitionException.class, exception.getCause());
+  }
+
+  private static ValidationModuleIndex indexWithMultiplePackageGroups(String profileName) {
+    final var groups =
+        Map.of(
+            "g1", new PackageGroup(List.of("hl7.fhir.r4.core#4.0.1"), null),
+            "g2", new PackageGroup(List.of("hl7.fhir.r4.core#4.0.1"), null));
+    final var periods =
+        new ProfileVersion(
+            List.of(new PackageGroupReference("g1", LocalDate.of(2025, 1, 1), null)));
+    final var families =
+        Map.of(
+            "fam",
+            new ProfileFamily(
+                BASE,
+                "1.0",
+                Map.of("1.0", periods),
+                Map.of(profileName, new ProfileDefinition(null, null))));
+    final var config =
+        new ValidationModuleManifest(
+            "4.0", "m", "1.0", "a", "d", "", true, false, false, List.of(), groups, Map.of(),
+            families, List.of(), List.of());
+    return new ValidationModuleIndex(new ValidationModule(config, Path.of("/modules/m.jar")));
   }
 
   private static ValidationModuleIndex indexWithRemotePackages(String profileName) {

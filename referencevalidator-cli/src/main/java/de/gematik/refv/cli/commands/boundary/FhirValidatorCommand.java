@@ -390,7 +390,10 @@ public class FhirValidatorCommand extends BaseCommand {
         return validator.validate(
             validationRequest,
             withPackageGroupTransformations(
-                cliConfig.validationOptions(), packageSelection.messageTransformations()));
+                cliConfig
+                    .validationOptions()
+                    .withSelectedPackageGroup(packageSelection.packageGroup().orElse(null)),
+                packageSelection.messageTransformations()));
       }
     } catch (UnsupportedFileTypeException e) {
       return new ValidationResult(
@@ -454,7 +457,9 @@ public class FhirValidatorCommand extends BaseCommand {
             validator.validate(
                 validationRequest,
                 withPackageGroupTransformations(
-                    validationCliConfig.validationOptions(),
+                    validationCliConfig
+                        .validationOptions()
+                        .withSelectedPackageGroup(packageSelection.packageGroup().orElse(null)),
                     packageSelection.messageTransformations()));
         return Map.entry(source.path().toString(), result);
       }
@@ -574,7 +579,8 @@ public class FhirValidatorCommand extends BaseCommand {
         transformations,
         base.suppressionRules(),
         base.ignoredCodeSystems(),
-        base.ignoredValueSets());
+        base.ignoredValueSets(),
+        base.selectedPackageGroup());
   }
 
   private @NonNull ValidationRequest createRequest(@NonNull FhirResource fhirResource) {

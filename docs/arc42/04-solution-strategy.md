@@ -44,42 +44,46 @@ metadata alone does not configure a validator or apply module policies.
 
 The heart of the validation is choosing the right FHIR packages for a resource:
 
-1. Parse the resource and read its single top-level profile. Multiple top-level `meta.profile`
-   entries fail extraction. If a Bundle or Parameters resource has no top-level profile, inspect
-   only the first resource-bearing entry or parameter and use that resource's first profile.
-   A missing profile fails extraction even when an explicit override was supplied.
+1. Parse the resource and read its single top-level profile. R4 profile and date extraction uses
+   the R4 model directly, without converting embedded resources to another FHIR release.
+   Multiple top-level `meta.profile`
+   entries fail extraction. A Bundle or Parameters resource with no top-level profile does not
+   borrow a profile from its entries or parameters. Without a root profile, package selection uses
+   the module's sole package group if exactly one exists; otherwise extraction fails. An explicit
+   profile override does not replace a missing root profile.
 2. Apply any profile-filter regex to the extracted resource profile before applying an explicit
    override. Resolve the selected canonical and version against the module index. A versionless
-   canonical uses the family's declared `defaultVersion`; undeclared profile URLs may resolve
-   through the family's canonical-base prefix. An exact declared version wins. If the resource
-   declares a numeric `X.Y` and the family declares no exact `X.Y` but has `X.Y.Z` versions, resolve
-   to the highest semantic patch version. Other undeclared versions are unsupported even when the
-   canonical base is known.
+   canonical uses the family's declared `defaultVersion`; absent that, use the sole declared
+   version or highest numeric semantic version. Undeclared profile URLs may resolve through the
+   family's canonical-base prefix. A requested `X.Y.Z` may use a declared `X.Y` for package
+   routing, without rewriting the profile version checked in the context. A requested `X.Y`
+   prefers an exact declared version, otherwise the highest matching `X.Y.Z` patch.
 3. Evaluate `validityDateSource`, using a version-specific locator when defined. Timezone-bearing
    values are converted to a calendar date in Europe/Berlin. Values without a timezone retain their
-   calendar date. A usable date selects the first inclusive matching period in declaration order.
-4. Without a date, use the single open-ended period. If all periods are closed, the current selector
-   returns no module packages and validation can fail later because the intended profile is absent.
+   calendar date. A `dateTime` with day precision (`YYYY-MM-DD`) is usable; year- and month-only
+   values are not. A usable date selects the first inclusive matching period in declaration order.
+4. Without a date, use the single open-ended period. If all periods are closed, enabled validity
+   checking fails package selection instead of silently proceeding without module packages.
 5. A date outside all periods raises `ProfileOutsideValidityPeriodException` when period checking is
    enabled. If checking is disabled, no module package is selected for that date.
 
 `ValidationModuleIndex` builds a lookup from loaded module metadata. `DefaultProfileValidityExtractor`
 reads the profile and date, while `ValidationPackageSelector` applies the period-check policy.
 For validation, the CLI separately projects the manifest's supported profile bases, names, versions,
-defaults, and `errorOnUnknownProfile` setting into `ModuleProfilePolicy`. When the setting is true,
-an unsupported canonical or version fails validation. When false, it produces a warning and no module
-packages are selected; validation continues with core and any other available checks without claiming
-that the unknown profile was validated. A profile the module supports but whose definition is absent
-from loaded packages remains a validation error. The same policy applies to root and recursively
-validated embedded resources. These rules apply to module package selection and module-backed
-validation, not to every direct validator call. In particular, core-only validation does not require
-a module-supported `meta.profile`.
+defaults, and `errorOnUnknownProfile` setting into `ModuleProfilePolicy`. When the setting is true, a requested definition/version missing from the loaded FHIR context fails
+validation. When false, the validator warns and continues with core FHIR validation without claiming
+the requested profile was validated. A profile loaded in context can be validated even if its
+canonical base is not declared as a module family. Embedded Bundle/Parameters resources are always
+recursively validated when module policy is active, in the parent's context and package set,
+including transitive dependencies. If an embedded profile has a configured validity-date
+expression, it is evaluated against that child using the same date-precision rules and must select
+the parent's package group; a mismatch fails without loading another group. These rules apply to
+module-backed validation, not to every direct validator call.
 
 When a resource declares `X.Y` and a matching full-version profile such as `X.Y.Z` is selected, the
 context registers a deep-copied alias under the requested canonical version for that isolated
-validation. The original `StructureDefinition` and its fixed/profile constraints are unchanged.
-The alias is created only from a matching loaded definition, so the selected version is constrained
-by both the module declaration and the package set loaded for the resource.
+validation. An explicit `X.Y.Z` request is not silently aliased to another patch. The original
+`StructureDefinition` and its fixed/profile constraints are unchanged.
 
 Under validation contract R4.2, evaluation errors, multiple values, non-date values, and unusable
 dates produce profile validity without a date. Year-only and year-month values are not precise

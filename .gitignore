@@ -1,3 +1,4 @@
+.vscode/
 .classpath
 .project
 target/
@@ -9,6 +10,7 @@ target/
 *.xml.versionsBackup
 referencevalidator-cli/output.html
 /performance-benchmarks/
+
 jenkinsfile.*
 .githubignore
 tools

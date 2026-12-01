@@ -32,6 +32,7 @@ import de.gematik.refv.lib.validation.entity.ProfileCanonical;
 import de.gematik.refv.lib.validation.entity.ValidationResult;
 import java.util.Collection;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Represents an initialized and reusable FHIR processing context.
@@ -60,6 +61,18 @@ public interface ValidationContext extends FhirContext {
   @NonNull ValidationResult validate(
       @NonNull FhirResource fhirResource, @NonNull Collection<ProfileCanonical> profiles)
       throws ValidationException;
+
+  /**
+   * Validates against profiles in the same context and checks that embedded-profile date rules
+   * select the root resource's package group.
+   */
+  default @NonNull ValidationResult validate(
+      @NonNull FhirResource fhirResource,
+      @NonNull Collection<ProfileCanonical> profiles,
+      @Nullable String selectedPackageGroup)
+      throws ValidationException {
+    return validate(fhirResource, profiles);
+  }
 
   /**
    * Clones this {@link ValidationContext} instance.

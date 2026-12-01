@@ -40,7 +40,6 @@ import de.gematik.refv.lib.snapshot.entity.SnapshotGenerationOptions;
 import de.gematik.refv.lib.snapshot.entity.SnapshotGenerationRequest;
 import de.gematik.refv.lib.snapshot.entity.SnapshotGenerationResult;
 import de.gematik.refv.lib.valmodule.boundary.ModuleLoader;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -77,9 +76,7 @@ class SnapshotGeneratorIT {
             "de",
             DisplayBehaviorConfiguration.defaultConfiguration(),
             packageDownloadConfiguration(),
-            new TerminologyConfiguration(
-                TerminologyConfiguration.RemoteLoadingPolicy.ALLOWED,
-                URI.create("https://tx.fhir.org")),
+            TerminologyConfiguration.offlineMode(),
             ValidationPolicyConfiguration.defaultConfiguration());
     final var snapshotGenerator = createSnapshotGenerator(contextConfiguration);
     final var result =
@@ -107,9 +104,7 @@ class SnapshotGeneratorIT {
             "en-GB",
             DisplayBehaviorConfiguration.defaultConfiguration(),
             packageDownloadConfiguration(),
-            new TerminologyConfiguration(
-                TerminologyConfiguration.RemoteLoadingPolicy.ALLOWED,
-                URI.create("https://tx.fhir.org")),
+            TerminologyConfiguration.offlineMode(),
             ValidationPolicyConfiguration.defaultConfiguration());
     final var snapshotGenerator = createSnapshotGenerator(contextConfiguration);
     final var result =
@@ -138,9 +133,7 @@ class SnapshotGeneratorIT {
             "en-US",
             DisplayBehaviorConfiguration.defaultConfiguration(),
             packageDownloadConfiguration(),
-            new TerminologyConfiguration(
-                TerminologyConfiguration.RemoteLoadingPolicy.ALLOWED,
-                URI.create("https://tx.fhir.org")),
+            TerminologyConfiguration.offlineMode(),
             ValidationPolicyConfiguration.defaultConfiguration());
     final var snapshotGenerator = createSnapshotGenerator(contextConfiguration);
     final var result =
@@ -169,9 +162,7 @@ class SnapshotGeneratorIT {
             "en-US",
             DisplayBehaviorConfiguration.defaultConfiguration(),
             packageDownloadConfiguration(),
-            new TerminologyConfiguration(
-                TerminologyConfiguration.RemoteLoadingPolicy.ALLOWED,
-                URI.create("https://tx.fhir.org")),
+            TerminologyConfiguration.offlineMode(),
             ValidationPolicyConfiguration.defaultConfiguration());
     // When I resolve the package
     final var snapshotGenerator = createSnapshotGenerator(contextConfiguration);
@@ -202,9 +193,7 @@ class SnapshotGeneratorIT {
             "en-US",
             DisplayBehaviorConfiguration.defaultConfiguration(),
             packageDownloadConfiguration(),
-            new TerminologyConfiguration(
-                TerminologyConfiguration.RemoteLoadingPolicy.ALLOWED,
-                URI.create("https://tx.fhir.org")),
+            TerminologyConfiguration.offlineMode(),
             ValidationPolicyConfiguration.defaultConfiguration());
     // When I resolve the package
     final var snapshotGenerator = createSnapshotGenerator(contextConfiguration);
@@ -239,9 +228,7 @@ class SnapshotGeneratorIT {
             "en-US",
             DisplayBehaviorConfiguration.defaultConfiguration(),
             packageDownloadConfiguration(),
-            new TerminologyConfiguration(
-                TerminologyConfiguration.RemoteLoadingPolicy.ALLOWED,
-                URI.create("https://tx.fhir.org")),
+            TerminologyConfiguration.offlineMode(),
             new ValidationPolicyConfiguration(
                 ValidationPolicyConfiguration.ValidationLevelPolicy.SHOW_WARNINGS_AND_ERRORS,
                 ValidationPolicyConfiguration.UnknownCodeSystemsPolicy.DISALLOWED,

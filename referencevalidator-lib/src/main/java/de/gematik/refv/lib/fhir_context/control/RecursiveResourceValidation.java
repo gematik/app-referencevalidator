@@ -51,6 +51,7 @@ final class RecursiveResourceValidation extends ValidatorUtils {
         new RecursiveInstanceValidator(configured, engine.getDefaultInstanceValidatorParameters());
     var messages = new ArrayList<ValidationMessage>();
     validator.validate(null, messages, input, format, engine.asSdList(profiles));
+    messages.removeIf(RecursiveInstanceValidator::isProfileSelectionRejection);
     return messagesToOutcome(messages, engine.getContext(), validator.getFHIRPathEngine());
   }
 }

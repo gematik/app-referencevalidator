@@ -236,8 +236,9 @@ class ValidatorIT {
     final var validationModuleIndex = new ValidationModuleIndex(validationModule);
     final var validationPackageSelector = new ValidationPackageSelector(validationModuleIndex);
     packagesToLoad.addAll(
-        validationPackageSelector.getPackagesForResource(
-            resource, contextConfiguration.fhirRelease(), validationOptions));
+        validationPackageSelector
+            .selectForResource(resource, contextConfiguration.fhirRelease(), validationOptions)
+            .packages());
 
     // Translate all the tgz coordinate packages into remote ones (they are already in cache)
     return packagesToLoad.stream()

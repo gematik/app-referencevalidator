@@ -57,7 +57,9 @@
 /// - `close-batch-validation-context-provider` — release templates after active leases end (R6).
 ///
 /// Context operations use the library's resource, profile, package-resolution, and result types.
-/// Concrete HL7 validation-engine types are not exposed in context operation signatures.
+/// Resource parsing supports JSON and XML for both R4 and R5, and composition emits JSON using the
+/// configured release. Concrete HL7 validation-engine types are not exposed in context operation
+/// signatures.
 ///
 /// ## Requirements
 ///
@@ -79,35 +81,36 @@
 ///   validate the resource against those profiles and return the validation result.
 /// - R2.2 When a resource is validated with no supplied profiles, the FHIR Context shall validate
 ///   the resource against the core FHIR structures for its configured release.
-/// - R2.3 If a supplied profile is supported by the selected module but is not available in the
-///   validation context, then the FHIR Context shall report a validation failure regardless of the
-///   module's unknown-profile policy.
-/// - R2.4 If a Bundle or Parameters resource includes embedded resources and the
-///   RecursiveModePolicy is enabled, then the FHIR Context shall validate each embedded resource
-///   through the HL7 validator's native traversal, against its declared `meta.profile` values or
-///   its core profile when none are declared. When an embedded resource declares a profile, the
-///   FHIR Context shall use a matching definition already loaded in that context, without creating
-///   an ad-hoc context. If multiple loaded definitions share the canonical URL, the FHIR Context
-///   shall select the version declared by the embedded resource according to R2.6. Profile
-///   availability and unknown-profile behavior shall follow R2.3 and R2.5.
-/// - R2.5 If a profile canonical or version is unsupported by the selected module, then the FHIR
+/// - R2.3 If a requested profile or version is unavailable in the validation context, then the FHIR
 ///   Context shall report a validation failure when `errorOnUnknownProfile` is enabled; otherwise
-///   it shall report a warning and continue without claiming module-specific profile validation.
-///   This policy shall apply to root and recursively validated embedded resources.
+///   it shall report a warning and continue with core FHIR validation without claiming
+///   profile-specific validation. A profile loaded in the context may be validated even if its
+///   canonical base is not declared as a module profile family.
+/// - R2.4 If a Bundle or Parameters resource includes embedded resources and a module profile
+///   policy is configured, then the FHIR Context shall recursively validate each embedded resource
+///   in the same context and package set as its parent, including resolved transitive dependencies.
+///   The child shall be checked against its declared `meta.profile` values or core structures when
+///   no profile is declared. An embedded profile need not be module-declared when its definition is
+///   loaded in the context.
+/// - R2.5 If an embedded profile has a manifest-configured validity-date expression, the FHIR
+///   Context shall evaluate it against that embedded resource and require the selected package
+///   group to match the parent resource's package group. If the groups differ or no group is valid,
+///   the FHIR Context shall fail validation without loading another package group. This failure is
+///   independent of `errorOnUnknownProfile`. A day-precision `dateTime` value (`YYYY-MM-DD`) shall
+///   be treated as that calendar date during this check, just as it is for root package selection.
 /// - R2.6 Profile versions shall be resolved according to the following rules:
-///   - If the canonical explicitly requests numeric version `X.Y` and an exact `X.Y` definition is
-///     loaded, the FHIR Context shall select that definition.
-///   - If no exact `X.Y` definition is loaded, the FHIR Context shall select the highest loaded
-///     `X.Y.Z` version declared by the selected module.
-///   - If a module-supported versionless profile has a declared default that is not loaded, the
-///     FHIR Context shall select the highest loaded, module-declared version with the same numeric
-///     `X.Y` as the declared default.
-///   - The FHIR Context shall not select an undeclared version or a version outside the applicable
-///     `X.Y` version line.
-///   - For an explicitly versioned `X.Y` canonical, validation shall use the original canonical
-///     unchanged via a context-local alias. The alias shall not alter the constraints of the
-///     selected definition.
-///   - All rules above shall also apply recursively to embedded resources.
+///   - A versionless canonical uses the declared `defaultVersion`; if absent, it uses the sole
+///     declared family version or the highest numeric semantic version. In a loaded context, if
+///     that version is not available for the particular profile, it uses the highest loaded
+///     semantic version for that canonical which is declared by the family.
+///   - A requested `X.Y.Z` may use a declared `X.Y` version for package routing, but the requested
+///     profile version shall remain unchanged and must be available in the context for profile
+///     validation.
+///   - For a requested `X.Y`, an exact loaded definition wins; otherwise the highest matching
+///     loaded `X.Y.Z` patch is selected.
+///   - Version routing shall not cause validation against a different explicitly requested patch.
+///     Context-local aliases shall be deep copies and shall not alter the selected definition's
+///     constraints.
 ///
 /// ### R3 — Snapshot generation
 ///
@@ -133,8 +136,8 @@
 ///
 /// - R6.1 When a batch requests a package set, the FHIR Context shall reuse its initialized
 ///   template while that package set remains retained by the batch provider.
-/// - R6.2 When a resource requests a context from a package-set lease, the FHIR Context shall an
-///   isolated clone and shall not expose the reusable template for validation.
+/// - R6.2 When a resource requests a context from a package-set lease, the FHIR Context shall
+///   return an isolated clone and shall not expose the reusable template for validation.
 /// - R6.3 When a batch provider is closed, the FHIR Context shall release its retained templates
 ///   after active leases have been released.
 ///
@@ -145,6 +148,7 @@
 /// - `FhirRelease` identifies the supported FHIR release; R4 and R5 are the supported releases.
 /// - `R4Version` identifies the supported FHIR R4 release and its core package set.
 /// - `R5Version` identifies the supported FHIR R5 release and its core package set.
+/// - `IssueSeverity` identifies the severity of a context result message.
 /// - `DisplayBehaviorConfiguration` defines which validation messages and hints are displayed.
 /// - `PackageDownloadConfiguration` defines whether remote package retrieval is allowed and where
 ///   package files are cached.

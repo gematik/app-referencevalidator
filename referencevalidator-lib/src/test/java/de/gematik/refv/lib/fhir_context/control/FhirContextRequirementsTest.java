@@ -40,6 +40,8 @@ import de.gematik.refv.lib.fhir_context.entity.ContextConfiguration;
 import de.gematik.refv.lib.fhir_context.entity.DisplayBehaviorConfiguration;
 import de.gematik.refv.lib.fhir_context.entity.FhirRelease;
 import de.gematik.refv.lib.fhir_context.entity.IssueSeverity;
+import de.gematik.refv.lib.fhir_context.entity.MessageId;
+import de.gematik.refv.lib.fhir_context.entity.ModuleProfilePolicy;
 import de.gematik.refv.lib.fhir_context.entity.PackageDownloadConfiguration;
 import de.gematik.refv.lib.fhir_context.entity.ResultMessage;
 import de.gematik.refv.lib.fhir_context.entity.TerminologyConfiguration;
@@ -50,10 +52,18 @@ import de.gematik.refv.lib.package_resolver.entity.PackageResolution;
 import de.gematik.refv.lib.package_resolver.entity.ResolvedPackage;
 import de.gematik.refv.lib.validation.entity.FhirResource;
 import de.gematik.refv.lib.validation.entity.ProfileCanonical;
+import de.gematik.refv.valmodule.api.entity.PackageGroup;
+import de.gematik.refv.valmodule.api.entity.PackageGroupReference;
+import de.gematik.refv.valmodule.api.entity.ProfileDefinition;
+import de.gematik.refv.valmodule.api.entity.ProfileFamily;
+import de.gematik.refv.valmodule.api.entity.ProfileVersion;
+import de.gematik.refv.valmodule.api.entity.ValidationModuleManifest;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -115,7 +125,12 @@ class FhirContextRequirementsTest {
             "R2.3",
             FhirContextRequirementsTest::r2_3_unavailableProfileIsReportedAsValidationFailure),
         requirement(
-            "R2.4", FhirContextRequirementsTest::recursiveValidationUsesEachChildsOwnProfiles));
+            "R2.4", FhirContextRequirementsTest::recursiveValidationUsesEachChildsOwnProfiles),
+        requirement(
+            "R2.5",
+            FhirContextRequirementsTest::embeddedDateTimeUsesItsCalendarDateForPackageGroupCheck),
+        requirement(
+            "R2.6", FhirContextRequirementsTest::versionlessProfileUsesItsDeclaredDefaultVersion));
   }
 
   @ParameterizedTest(name = "{0}")
@@ -435,6 +450,114 @@ class FhirContextRequirementsTest {
     }
   }
 
+  void embeddedDateTimeUsesItsCalendarDateForPackageGroupCheck() throws Exception {
+    var configuration = configuration(FhirRelease.asR4(), datedMedicationProfilePolicy());
+    var resource =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Parameters","parameter":[{"name":"request","resource":{
+              "resourceType":"MedicationRequest",
+              "meta":{"profile":["http://hl7.org/fhir/StructureDefinition/MedicationRequest|4.0.1"]},
+              "authoredOn":"2026-03-01"
+            }}]}
+            """);
+
+    try (var context = ContextProvider.defaultProvider().validationContext(configuration)) {
+      var noProfiles = List.<ProfileCanonical>of();
+      var exception =
+          Assertions.assertThrows(
+              ValidationException.class,
+              () -> context.validate(resource, noProfiles, "before-2026"));
+      Assertions.assertTrue(
+          exception.getMessage().contains("requires package group 'from-2026'"),
+          exception.getMessage());
+    }
+  }
+
+  void versionlessProfileUsesItsDeclaredDefaultVersion() throws Exception {
+    var configuration = configuration(FhirRelease.asR4(), reisepassProfilePolicy());
+    var packageToLoad = minimalResolvedPackage();
+    var resource =
+        FhirResource.fromJson(
+            """
+            {"resourceType":"Identifier","system":"https://example.org/incorrect-system",
+             "value":"passport-123"}
+            """);
+    var profile =
+        ProfileCanonical.fromCanonical(
+            "http://fhir.de/StructureDefinition/identifier-reisepassnummer");
+
+    try (var context = new DefaultValidationContext(configuration, List.of(packageToLoad))) {
+      var result = context.validate(resource, List.of(profile));
+
+      Assertions.assertTrue(
+          result.messages().stream()
+              .anyMatch(FhirContextRequirementsTest::isPassportSystemViolation),
+          result.messages()::toString);
+      Assertions.assertFalse(
+          result.messages().stream()
+              .anyMatch(
+                  message -> message.messageId().equals(MessageId.UNSUPPORTED_PROFILE.getCode())),
+          result.messages()::toString);
+    }
+  }
+
+  private ModuleProfilePolicy datedMedicationProfilePolicy() {
+    var packageGroups =
+        Map.of(
+            "before-2026", new PackageGroup(List.of("test#1.0.0"), null),
+            "from-2026", new PackageGroup(List.of("test#1.0.0"), null));
+    var profileVersion =
+        new ProfileVersion(
+            List.of(
+                new PackageGroupReference(
+                    "before-2026", LocalDate.of(2020, 1, 1), LocalDate.of(2025, 12, 31)),
+                new PackageGroupReference("from-2026", LocalDate.of(2026, 1, 1), null)));
+    var profileFamily =
+        new ProfileFamily(
+            "http://hl7.org/fhir/StructureDefinition",
+            "4.0.1",
+            Map.of("4.0.1", profileVersion),
+            Map.of("MedicationRequest", new ProfileDefinition("authoredOn", null)));
+    return moduleProfilePolicy(packageGroups, Map.of("fhir-core", profileFamily));
+  }
+
+  private ModuleProfilePolicy reisepassProfilePolicy() {
+    var profileVersion =
+        new ProfileVersion(
+            List.of(new PackageGroupReference("minimal", LocalDate.of(2020, 1, 1), null)));
+    var profileFamily =
+        new ProfileFamily(
+            "http://fhir.de/StructureDefinition",
+            "1.4.0",
+            Map.of("1.4.0", profileVersion),
+            Map.of("identifier-reisepassnummer", new ProfileDefinition(null, null)));
+    return moduleProfilePolicy(
+        Map.of("minimal", new PackageGroup(List.of(MINIMAL_PACKAGE_COORDINATES), null)),
+        Map.of("german-profiles", profileFamily));
+  }
+
+  private static ModuleProfilePolicy moduleProfilePolicy(
+      Map<String, PackageGroup> packageGroups, Map<String, ProfileFamily> profileFamilies) {
+    return ModuleProfilePolicy.fromManifest(
+        new ValidationModuleManifest(
+            "3.0",
+            "context-test",
+            "1.0.0",
+            "test",
+            "test",
+            "",
+            true,
+            false,
+            false,
+            List.of(),
+            packageGroups,
+            Map.of(),
+            profileFamilies,
+            List.of(),
+            List.of()));
+  }
+
   static boolean isStrictChildMessage(ResultMessage message) {
     return message.messageContent().startsWith("Parameters.parameter[0].resource:");
   }
@@ -565,6 +688,27 @@ class FhirContextRequirementsTest {
             PackageDownloadConfiguration.RemoteDownloadPolicy.DISALLOWED, packageCache),
         TerminologyConfiguration.defaultConfiguration(),
         ValidationPolicyConfiguration.defaultConfiguration());
+  }
+
+  private ContextConfiguration configuration(
+      FhirRelease fhirRelease, ModuleProfilePolicy moduleProfilePolicy) {
+    var defaults = configuration(fhirRelease);
+    var policy = defaults.validationPolicy();
+    return new ContextConfiguration(
+        defaults.fhirRelease(),
+        defaults.locale(),
+        defaults.displayBehavior(),
+        defaults.packageLoading(),
+        defaults.terminology(),
+        new ValidationPolicyConfiguration(
+            policy.validationLevelPolicy(),
+            policy.unknownCodeSystemsPolicy(),
+            policy.exampleCodeSystemsUsagePolicy(),
+            policy.exampleUrlsUsagePolicy(),
+            policy.exampleRestReferencesPolicy(),
+            policy.recursiveModePolicy(),
+            policy.anyExtensionPolicy(),
+            moduleProfilePolicy));
   }
 
   private ResolvedPackage minimalResolvedPackage() {

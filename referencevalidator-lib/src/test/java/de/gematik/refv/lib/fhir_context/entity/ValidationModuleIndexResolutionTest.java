@@ -166,4 +166,34 @@ class ValidationModuleIndexResolutionTest {
     Assertions.assertEquals(
         List.of("kbv.ita.erp#1.3.2"), index.getFallbackPackages(BASE + "/P", "1.3.2"));
   }
+
+  @Test
+  void expectFullProfileVersionUsesDeclaredMinorForPackageRouting() {
+    var groups = Map.of("minor", new PackageGroup(List.of("epa#1.3.5"), null));
+    var version =
+        new ProfileVersion(
+            List.of(new PackageGroupReference("minor", LocalDate.of(2025, 1, 1), null)));
+    var family =
+        new ProfileFamily(
+            BASE, null, Map.of("1.3", version), Map.of("P", new ProfileDefinition(null, null)));
+    var index = indexFor(groups, Map.of("epa", family));
+    var requested =
+        new de.gematik.refv.lib.validation.entity.ProfileCanonical(
+            java.net.URI.create(BASE + "/P"), "1.3.2");
+
+    Assertions.assertEquals(requested, index.resolveProfileVersion(requested).orElseThrow());
+    Assertions.assertEquals(List.of("epa#1.3.5"), index.getFallbackPackages(BASE + "/P", "1.3.2"));
+  }
+
+  @Test
+  void expectVersionlessProfileUsesOnlyDeclaredVersionWithoutExplicitDefault() {
+    var groups = Map.of("one", new PackageGroup(List.of("epa#1.3.0"), null));
+    var version =
+        new ProfileVersion(
+            List.of(new PackageGroupReference("one", LocalDate.of(2025, 1, 1), null)));
+    var family = new ProfileFamily(BASE, null, Map.of("1.3", version), Map.of());
+    var index = indexFor(groups, Map.of("epa", family));
+
+    Assertions.assertEquals(List.of("epa#1.3.0"), index.getFallbackPackages(BASE + "/P", null));
+  }
 }
