@@ -305,6 +305,14 @@ after discovery so a file that grows after the size check cannot bypass the per-
 batches, with at most the configured number in flight; each task continues to construct an isolated `Validator` for
 its own resolved package set.
 
+#### Crash-safe results and resuming
+
+Each result is appended to a journal file next to the report (`<report>.jsonl`, e.g. `output.html.jsonl`) and flushed
+to disk as soon as that file has been validated. When every input has a result, the final report is written and the
+journal is deleted. If the run is interrupted (crash, out-of-memory, killed process), the journal is kept: running the
+same command again resumes from it, skips the files already validated and merges their results into the final
+report. Delete the journal to force a full re-validation.
+
 ---
 
 ### 3. Snapshot Generation (`generate-snapshot`)

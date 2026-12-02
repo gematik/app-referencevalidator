@@ -26,10 +26,17 @@ package de.gematik.refv.test.cli.report.boundary;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.gematik.refv.cli.report.boundary.ResultReporter;
+import de.gematik.refv.cli.report.entity.ValidationReportMetadata;
+import de.gematik.refv.cli.report.entity.ValidationReportMetadata.ModuleInfo;
+import de.gematik.refv.lib.fhir_context.entity.ContextConfiguration;
 import de.gematik.refv.lib.fhir_context.entity.ContextResult;
 import de.gematik.refv.lib.fhir_context.entity.IssueSeverity;
+import de.gematik.refv.lib.fhir_context.entity.PackageDownloadConfiguration;
 import de.gematik.refv.lib.fhir_context.entity.ResultMessage;
+import de.gematik.refv.lib.fhir_context.entity.TerminologyConfiguration;
+import de.gematik.refv.lib.validation.entity.ValidationOptions;
 import de.gematik.refv.lib.validation.entity.ValidationResult;
+import java.net.URI;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,6 +48,7 @@ import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class ResultReporterTest {
   private final ResultReporter resultReporter = new ResultReporter();
@@ -164,7 +172,7 @@ class ResultReporterTest {
     final var htmlContent = Files.readString(htmlReport);
     Assertions.assertTrue(htmlContent.contains("All expectations matched"));
     Assertions.assertTrue(htmlContent.contains("EXPECTED ERROR"));
-    Assertions.assertTrue(htmlContent.contains("class=\"message information\""));
+    Assertions.assertTrue(htmlContent.contains("class=\"message message--expected information\""));
     Assertions.assertTrue(htmlContent.contains(".badge.information"));
 
     final var validResult =
@@ -177,6 +185,159 @@ class ResultReporterTest {
     Assertions.assertTrue(unmatchedHtmlContent.contains("Expectation mismatch"));
     Assertions.assertTrue(unmatchedHtmlContent.contains("UNEXPECTED VALID"));
     Assertions.assertTrue(unmatchedHtmlContent.contains("class=\"message error\""));
+  }
+
+  @Test
+  void htmlReportDistinguishesSeverityAndExpectedResults(@TempDir Path tempDir) throws Exception {
+    final var expectedInvalidSource = "expected-invalid.json";
+    final var results =
+        Map.<String, ContextResult>of(
+            expectedInvalidSource,
+            createValidSingleResult(
+                IssueSeverity.ERROR, "expected-error", "Expected failure", "Patient.name"),
+            "unexpected-invalid.json",
+            new ValidationResult(
+                List.of(
+                    createValidSingleMessage(IssueSeverity.FATAL, "fatal", "Fatal", "Patient"),
+                    createValidSingleMessage(IssueSeverity.ERROR, "error", "Error", "Patient"),
+                    createValidSingleMessage(
+                        IssueSeverity.WARNING, "warning", "Warning", "Patient"),
+                    createValidSingleMessage(
+                        IssueSeverity.INFORMATION, "info", "Info", "Patient"))),
+            "valid.json",
+            createValidSingleResult(
+                IssueSeverity.INFORMATION, "success", "Valid resource", "Patient"));
+    final var htmlReport = tempDir.resolve("severity-report.html");
+
+    resultReporter.writeHtmlReport(results, htmlReport, "R4", Set.of(expectedInvalidSource));
+
+    final var htmlContent = Files.readString(htmlReport);
+    Assertions.assertTrue(htmlContent.contains("Fatal</div>"));
+    Assertions.assertTrue(htmlContent.contains("Errors</div>"));
+    Assertions.assertTrue(htmlContent.contains("Warnings</div>"));
+    Assertions.assertTrue(htmlContent.contains("Information</div>"));
+    Assertions.assertTrue(htmlContent.contains("Fatal"));
+    Assertions.assertTrue(htmlContent.contains("Error"));
+    Assertions.assertTrue(htmlContent.contains("Warning"));
+    Assertions.assertTrue(htmlContent.contains("Info"));
+    Assertions.assertTrue(htmlContent.contains("Expected failure"));
+    Assertions.assertTrue(htmlContent.contains("Success"));
+    Assertions.assertTrue(htmlContent.contains("Mismatch"));
+    Assertions.assertFalse(htmlContent.contains("✕"));
+    Assertions.assertFalse(htmlContent.contains("! Error"));
+    Assertions.assertFalse(htmlContent.contains("! Mismatch"));
+    Assertions.assertFalse(htmlContent.contains("▲"));
+    Assertions.assertFalse(htmlContent.contains("ⓘ"));
+    Assertions.assertFalse(htmlContent.contains("◇"));
+    Assertions.assertFalse(htmlContent.contains("✓"));
+    Assertions.assertTrue(htmlContent.contains("class=\"message message--expected information\""));
+  }
+
+  @Test
+  void htmlValidationReportShowsModuleAndRedactsSecretsAndAbsolutePaths(@TempDir Path tempDir)
+      throws Exception {
+    final var defaultContext = ContextConfiguration.defaultConfiguration();
+    final var context =
+        new ContextConfiguration(
+            defaultContext.fhirRelease(),
+            defaultContext.locale(),
+            defaultContext.displayBehavior(),
+            new PackageDownloadConfiguration(
+                PackageDownloadConfiguration.RemoteDownloadPolicy.ALLOWED,
+                Path.of("/srv/private/package-cache")),
+            new TerminologyConfiguration(
+                TerminologyConfiguration.RemoteLoadingPolicy.ALLOWED,
+                URI.create(
+                    "https://report-user:report-password@terms.example/fhir?access_token=report-token&api_key=report-api-key&password=url-password&client_secret=url-client-secret&x-api-key=report-x-api-key&session_token=report-session-token&scope=full"),
+                Path.of("/srv/private/terminology-cache")),
+            defaultContext.validationPolicy());
+    final var validationOptions =
+        new ValidationOptions(
+            null,
+            null,
+            ValidationOptions.ValidationMessagesFilterStrategy.KEEP_ALL,
+            ValidationOptions.ProfileValidityPeriodCheckStrategy.IGNORE,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of());
+    final var reportMetadata =
+        new ValidationReportMetadata(
+            context, validationOptions, "HTML", new ModuleInfo("erp", "1.2.3"));
+    final var source = Path.of("/home/madduci/private-fixtures/patient.json");
+    final var results =
+        Map.<String, ContextResult>of(
+            source.toString(),
+            createValidSingleResult(
+                IssueSeverity.INFORMATION,
+                "validation-info",
+                "Request failed for /home/private/fixture.json?token=message-secret and file:///opt/private/resource.xml Authorization: Bearer message-bearer; password=message-password; literal %NUM_FATAL%",
+                "Patient.name"));
+    final var htmlReport = tempDir.resolve("redacted-report.html");
+
+    resultReporter.writeHtmlReport(results, htmlReport, "R4", null, reportMetadata);
+
+    final var htmlContent = Files.readString(htmlReport);
+    Assertions.assertTrue(htmlContent.contains("erp v1.2.3"));
+    Assertions.assertTrue(htmlContent.contains("package-cache"));
+    Assertions.assertTrue(htmlContent.contains("terminology-cache"));
+    Assertions.assertTrue(htmlContent.contains("patient.json"));
+    Assertions.assertTrue(
+        htmlContent.contains(
+            "https://[REDACTED]@terms.example/fhir?access_token=[REDACTED]&amp;api_key=[REDACTED]&amp;password=[REDACTED]&amp;client_secret=[REDACTED]&amp;x-api-key=[REDACTED]&amp;session_token=[REDACTED]&amp;scope=full"));
+    Assertions.assertTrue(htmlContent.contains("Information</div>"));
+    Assertions.assertTrue(htmlContent.contains("literal %NUM_FATAL%"));
+    Assertions.assertTrue(
+        htmlContent.contains(
+            "<div class=\"summary-card infos\">\n            <div class=\"number\">1</div>"));
+    Assertions.assertTrue(htmlContent.contains("[REDACTED]"));
+    Assertions.assertFalse(htmlContent.contains("/home/madduci/private-fixtures"));
+    Assertions.assertFalse(htmlContent.contains("/home/private/fixture.json"));
+    Assertions.assertFalse(htmlContent.contains("file:///opt/private/resource.xml"));
+    Assertions.assertFalse(htmlContent.contains("/opt/private/resource.xml"));
+    Assertions.assertFalse(htmlContent.contains("/srv/private"));
+    Assertions.assertFalse(htmlContent.contains(htmlReport.getParent().toString()));
+    Assertions.assertFalse(htmlContent.contains("report-user"));
+    Assertions.assertFalse(htmlContent.contains("report-password"));
+    Assertions.assertFalse(htmlContent.contains("report-token"));
+    Assertions.assertFalse(htmlContent.contains("report-api-key"));
+    Assertions.assertFalse(htmlContent.contains("url-password"));
+    Assertions.assertFalse(htmlContent.contains("url-client-secret"));
+    Assertions.assertFalse(htmlContent.contains("report-x-api-key"));
+    Assertions.assertFalse(htmlContent.contains("report-session-token"));
+    Assertions.assertFalse(htmlContent.contains("message-password"));
+    Assertions.assertFalse(htmlContent.contains("message-secret"));
+    Assertions.assertFalse(htmlContent.contains("message-bearer"));
+  }
+
+  @Test
+  void htmlValidationReportIdentifiesCoreDefinitionsWhenNoModuleIsLoaded(@TempDir Path tempDir)
+      throws Exception {
+    final var context = ContextConfiguration.defaultConfiguration();
+    final var validationOptions =
+        new ValidationOptions(
+            null,
+            null,
+            ValidationOptions.ValidationMessagesFilterStrategy.KEEP_ALL,
+            ValidationOptions.ProfileValidityPeriodCheckStrategy.IGNORE,
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of());
+    final var reportMetadata =
+        new ValidationReportMetadata(context, validationOptions, "HTML", null);
+    final var results =
+        Map.<String, ContextResult>of(
+            "fixtures/patient.json",
+            createValidSingleResult(
+                IssueSeverity.INFORMATION, "validation-info", "Informational message", "Patient"));
+    final var htmlReport = tempDir.resolve("core-report.html");
+
+    resultReporter.writeHtmlReport(results, htmlReport, "R4", null, reportMetadata);
+
+    final var htmlContent = Files.readString(htmlReport);
+    Assertions.assertTrue(htmlContent.contains("Core definitions (no external validation module)"));
+    Assertions.assertFalse(htmlContent.contains("%CONFIGURATION_SECTIONS%"));
   }
 
   @Test
