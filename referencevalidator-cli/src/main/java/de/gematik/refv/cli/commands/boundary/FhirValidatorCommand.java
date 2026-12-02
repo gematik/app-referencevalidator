@@ -33,7 +33,9 @@ import de.gematik.refv.cli.commands.entity.ValidationArguments;
 import de.gematik.refv.cli.commands.entity.ValidationModuleArguments;
 import de.gematik.refv.cli.config.boundary.ConfigLoader;
 import de.gematik.refv.cli.config.entity.ValidationCliConfig;
+import de.gematik.refv.cli.report.boundary.ResultJournal;
 import de.gematik.refv.cli.report.boundary.ResultReporter;
+import de.gematik.refv.cli.report.entity.ValidationReportMetadata;
 import de.gematik.refv.lib.exceptions.InitializationException;
 import de.gematik.refv.lib.exceptions.LoadModuleException;
 import de.gematik.refv.lib.exceptions.ParsingException;
@@ -77,6 +79,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -280,34 +283,106 @@ public class FhirValidatorCommand extends BaseCommand {
                   .map(source -> source.path().toString())
                   .collect(Collectors.toUnmodifiableSet())
               : null;
-      preloadCache(cliConfig.context(), validationSetup.validationModule().orElse(null));
-      log.info("Loading {} files for the validation", validationSources.size());
       final Map<String, ContextResult> resultMap = new HashMap<>();
+      final var sourcePaths =
+          validationSources.stream().map(source -> source.path().toString()).toList();
 
-      try (var batchContexts =
-          BatchValidationContextProvider.defaultProvider(
-              ContextProvider.defaultProvider(),
-              validationSetup.contextConfiguration(),
-              parallelThreads)) {
-        validateSources(validationSources, validationSetup, batchContexts, resultMap);
-      }
+      try (var journal = ResultJournal.open(ResultJournal.pathFor(cliConfig.report().filePath()))) {
+        final var pendingSources = resumeFromJournal(journal, validationSources, resultMap);
+        if (!pendingSources.isEmpty()) {
+          preloadCache(cliConfig.context(), validationSetup.validationModule().orElse(null));
+          log.info("Loading {} files for the validation", pendingSources.size());
+          try (var batchContexts =
+              BatchValidationContextProvider.defaultProvider(
+                  ContextProvider.defaultProvider(),
+                  validationSetup.contextConfiguration(),
+                  parallelThreads)) {
+            validateSources(
+                pendingSources,
+                validationSources.size() == 1,
+                validationSetup,
+                batchContexts,
+                resultMap,
+                journal);
+          }
+        }
 
-      boolean overallValid = reporter.generateReport(resultMap, expectedInvalidSources);
-      if (shouldUseJson) {
-        reporter.writeJsonReport(resultMap, cliConfig.report().filePath(), expectedInvalidSources);
-      } else {
-        reporter.writeHtmlReport(
-            resultMap,
-            cliConfig.report().filePath(),
-            cliConfig.context().fhirRelease().corePackageVersion(),
-            expectedInvalidSources);
+        final boolean overallValid =
+            writeReports(cliConfig, validationSetup, resultMap, expectedInvalidSources);
+        if (journal.coversAll(sourcePaths)) {
+          journal.delete();
+        } else {
+          log.warn(
+              "Not all files were validated, partial results are kept in {} and will be resumed"
+                  + " on the next run",
+              journal.path());
+        }
+        return overallValid ? 0 : 1;
       }
-      return overallValid ? 0 : 1;
     } catch (Exception e) {
       log.error("FHIR Validation failed with error: {}", formatErrorMessage(e));
       log.debug("Stack trace:", e);
       return 1;
     }
+  }
+
+  private List<ValidationInputCollector.ValidationInput> resumeFromJournal(
+      ResultJournal journal,
+      List<ValidationInputCollector.ValidationInput> validationSources,
+      Map<String, ContextResult> resultMap) {
+    final var resumedResults = journal.resumedResults();
+    final var pendingSources = new ArrayList<ValidationInputCollector.ValidationInput>();
+    for (var source : validationSources) {
+      final var sourceKey = source.path().toString();
+      final var resumedResult = resumedResults.get(sourceKey);
+      if (resumedResult == null) {
+        pendingSources.add(source);
+      } else {
+        resultMap.put(sourceKey, resumedResult);
+      }
+    }
+    if (!resultMap.isEmpty()) {
+      log.info(
+          "Resuming from {}: {} of {} files were already validated (delete the file to start"
+              + " over)",
+          journal.path(),
+          resultMap.size(),
+          validationSources.size());
+    }
+    return pendingSources;
+  }
+
+  private boolean writeReports(
+      ValidationCliConfig cliConfig,
+      ValidationSetup validationSetup,
+      Map<String, ContextResult> resultMap,
+      @Nullable Set<String> expectedInvalidSources)
+      throws IOException {
+    final boolean overallValid = reporter.generateReport(resultMap, expectedInvalidSources);
+    if (shouldUseJson) {
+      reporter.writeJsonReport(resultMap, cliConfig.report().filePath(), expectedInvalidSources);
+    } else {
+      final var moduleInfo =
+          validationSetup
+              .validationModule()
+              .map(module ->
+                  new ValidationReportMetadata.ModuleInfo(
+                      module.configuration().name(), module.configuration().version()))
+              .orElse(null);
+      final var reportMetadata =
+          new ValidationReportMetadata(
+              validationSetup.contextConfiguration(),
+              validationSetup.cliConfig().validationOptions(),
+              validationSetup.cliConfig().report().format().name(),
+              moduleInfo);
+      reporter.writeHtmlReport(
+          resultMap,
+          cliConfig.report().filePath(),
+          cliConfig.context().fhirRelease().corePackageVersion(),
+          expectedInvalidSources,
+          reportMetadata);
+    }
+    return overallValid;
   }
 
   private ValidationSetup configureValidation(ValidationCliConfig cliConfig)
@@ -347,10 +422,12 @@ public class FhirValidatorCommand extends BaseCommand {
 
   private void validateSources(
       List<ValidationInputCollector.ValidationInput> validationSources,
+      boolean singleSourceRun,
       ValidationSetup validationSetup,
       BatchValidationContextProvider batchContexts,
-      Map<String, ContextResult> resultMap) {
-    if (validationSources.size() == 1) {
+      Map<String, ContextResult> resultMap,
+      ResultJournal journal) {
+    if (singleSourceRun) {
       final var source = validationSources.getFirst();
       final var result =
           validateSingle(
@@ -358,18 +435,23 @@ public class FhirValidatorCommand extends BaseCommand {
               validationSetup.cliConfig(),
               validationSetup.packageSelector(),
               batchContexts);
+      journal.append(source.path().toString(), result);
       final var sourceKey =
           shouldInspectExpectedValidity ? source.path().toString() : validationSources.toString();
       resultMap.put(sourceKey, result);
       return;
     }
 
-    resultMap.putAll(
-        validateConcurrently(
-            validationSources,
-            validationSetup.packageSelector(),
-            validationSetup.cliConfig(),
-            batchContexts));
+    validateConcurrently(
+        validationSources,
+        validationSetup.packageSelector(),
+        validationSetup.cliConfig(),
+        batchContexts,
+        entry -> {
+          journal.append(entry.getKey(), entry.getValue());
+          resultMap.put(entry.getKey(), entry.getValue());
+        },
+        resultMap);
   }
 
   private ValidationResult validateSingle(
@@ -414,18 +496,20 @@ public class FhirValidatorCommand extends BaseCommand {
    * <p>Each virtual thread receives its own isolated {@link Validator} clone, removing the need for
    * synchronization across threads, if the package set to load is different.
    */
-  private HashMap<String, ValidationResult> validateConcurrently(
+  private void validateConcurrently(
       List<ValidationInputCollector.ValidationInput> sourcesToValidate,
       @NonNull ValidationPackageSelector validationPackageSelector,
       @NonNull ValidationCliConfig validationCliConfig,
-      @NonNull BatchValidationContextProvider batchContexts) {
+      @NonNull BatchValidationContextProvider batchContexts,
+      @NonNull Consumer<Map.Entry<String, ValidationResult>> onValidated,
+      @NonNull Map<String, ContextResult> resultMap) {
     var tasks =
         sourcesToValidate.stream()
             .map(source ->
                 validationTask(
                     source, validationPackageSelector, validationCliConfig, batchContexts))
             .toList();
-    return collectConcurrentResults(tasks);
+    collectConcurrentResults(tasks, onValidated, resultMap);
   }
 
   private Callable<Map.Entry<String, ValidationResult>> validationTask(
@@ -478,18 +562,21 @@ public class FhirValidatorCommand extends BaseCommand {
     }
   }
 
-  private HashMap<String, ValidationResult> collectConcurrentResults(
-      List<Callable<Map.Entry<String, ValidationResult>>> tasks) {
-    var results = new HashMap<String, ValidationResult>();
+  /**
+   * Streams each result to {@code onValidated} as soon as it is available. If the batch aborts,
+   * results delivered so far are kept and a {@code PROCESS} error entry is added.
+   */
+  private void collectConcurrentResults(
+      List<Callable<Map.Entry<String, ValidationResult>>> tasks,
+      Consumer<Map.Entry<String, ValidationResult>> onValidated,
+      Map<String, ContextResult> resultMap) {
     try {
-      for (var entry : BoundedValidationExecutor.runAll(tasks, parallelThreads)) {
-        results.put(entry.getKey(), entry.getValue());
-      }
+      BoundedValidationExecutor.runAll(tasks, parallelThreads, onValidated);
     } catch (ExecutionException | InterruptedException e) {
       if (e instanceof InterruptedException) {
         Thread.currentThread().interrupt();
       }
-      results.put(
+      resultMap.put(
           "PROCESS",
           new ValidationResult(
               List.of(
@@ -498,8 +585,6 @@ public class FhirValidatorCommand extends BaseCommand {
                       messageIdFor(e.getCause() == null ? e : e.getCause()).getCode(),
                       "Failed to perform the validation: " + describeError(e)))));
     }
-
-    return results;
   }
 
   private Map.Entry<String, ValidationResult> validationError(

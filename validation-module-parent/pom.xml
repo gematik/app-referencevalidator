@@ -116,7 +116,6 @@
                                 <goal>java</goal>
                             </goals>
                             <configuration>
-                                <skip>${skipITs}</skip>
                                 <arguments>
                                     <argument>generate-snapshot</argument>
                                     <argument>--config=${project.basedir}/snapshot.config.yaml</argument>

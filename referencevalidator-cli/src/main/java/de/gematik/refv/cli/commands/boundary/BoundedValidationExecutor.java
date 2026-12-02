@@ -31,6 +31,7 @@ import java.util.concurrent.CompletionService;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import org.jspecify.annotations.NonNull;
 
 /** Limits the maximum number of parallel validation executions. */
@@ -41,6 +42,20 @@ final class BoundedValidationExecutor {
 
   static <T> @NonNull List<T> runAll(
       @NonNull List<? extends Callable<T>> tasks, int maximumInFlight)
+      throws InterruptedException, ExecutionException {
+    return runAll(tasks, maximumInFlight, result -> {});
+  }
+
+  /**
+   * Runs all tasks, handing every result to {@code onCompleted} as soon as its task finishes.
+   *
+   * <p>The callback is invoked sequentially from the calling thread, in completion order, so
+   * results delivered before a failing task are never lost.
+   */
+  static <T> @NonNull List<T> runAll(
+      @NonNull List<? extends Callable<T>> tasks,
+      int maximumInFlight,
+      @NonNull Consumer<? super T> onCompleted)
       throws InterruptedException, ExecutionException {
     if (maximumInFlight < 1) {
       throw new IllegalArgumentException("Maximum in-flight validations must be at least one");
@@ -64,6 +79,7 @@ final class BoundedValidationExecutor {
         var completed = completions.take().get();
         results.set(completed.index(), completed.value());
         inFlight--;
+        onCompleted.accept(completed.value());
       }
     }
     return List.copyOf(results);

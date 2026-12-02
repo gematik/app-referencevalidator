@@ -93,6 +93,7 @@
                         <configuration>
                             <skipAssembly>${skip.assembly.jar}</skipAssembly>
                             <appendAssemblyId>true</appendAssemblyId>
+                            <attach>false</attach>
                             <archive>
                                 <manifest>
                                     <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
