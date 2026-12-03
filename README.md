@@ -114,7 +114,7 @@ validation module.
 > [!WARNING]
 > The Validation Modules available
 > at [app-referencevalidator-plugins repository](https://github.com/gematik/app-referencevalidator-plugins/releases)
-> aren't incompatible with the
+> aren't compatible with the
 > version 3.0 of the Validator, due to internal format changes and snapshot generation process.
 
 ## Getting started
