@@ -2,7 +2,7 @@
 
 # Release Notes
 
-## Release 3.0.0.rc1 (2026-11)
+## Release 3.0.0
 
 > [!IMPORTANT] Major Breaking Changes in Structure and Validation
 

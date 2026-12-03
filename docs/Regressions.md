@@ -1,4 +1,4 @@
-# Regressions detected from the Version 2.16.x to 3.0.0
+# Regressions from the Version 2.16.x to 3.0.0
 
 With the upgrade of the Reference Validator to 3.0.0, we have swapped the core FHIR Engine from the HAPI FHIR Framework
 to use the HL7 Core Validation library.
@@ -52,3 +52,23 @@ elements.
 The Validator supports the validation of custom Implementation Guides through Modules that register a Canonical Base
 URL. Attempting to validate FHIR Resources against Profile Canonicals that aren't registered in the Validation Module
 configuration will result in an error ("Unknown Profile").
+
+## R7 - Package Selection Strategy
+
+The older validator could appear to choose the right package because it tried the configured package lists until one validated. The current validator selects one package group before validation. If a date is absent, that group must be explicitly configured as the version’s open-ended fallback.
+
+### What the older validator did
+
+The old `GenericValidator` branches on whether a date locator is configured. With no locator, it validates against all the mapped lists. The function `validateUsingMultipleDependencyLists` stops at the first one that passes (old GenericValidator, candidate loop). So for package lists with a single entry, it tried its one configured package list. For lists with many entries, it tried all of them.
+
+That was validation-driven fallback, not selection by version alone. If multiple package lists passed, the first one in config order won. It could therefore pick an older package list, and it did not enforce that list’s date range for profiles without a locator. With a locator configured but no date found, the old code instead returned a missing-creation-date error (old GenericValidator).
+
+### What the current validator does
+
+The current implementation extracts the root profile and any date from the configured validityDateSource (see: `DefaultProfileValidityExtractor`). It then selects a single group: the period matching the date, or, if there is no date, the version’s open-ended group. If there is no fallback and validity checking is enabled, it reports “No package group is available…” (see: `ValidationPackageSelector`).
+
+### Implication
+
+For a profile version with one intended package group, an open-ended group can provide version-based selection when the date is absent. For a given version, you must choose which of its package groups is the fallback: typically the newer one, since the canonical version does not contain enough information to determine which group is historically correct.
+
+To reproduce the older “try each list until one passes” behavior exactly, the current selector would need a code path to try multiple groups when no date is available. That behavior is not provided by the current config alone, and it can accept a resource using the wrong package set. The current design instead requires an explicit fallback or a usable date.
