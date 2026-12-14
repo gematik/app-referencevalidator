@@ -82,6 +82,9 @@ final class FilesystemPackageSourceProvider implements PackageSourceProvider {
           new FilesystemPackageCacheManager.Builder()
               .withCacheFolder(this.configuration.cachePath().toString())
               .build();
+      // Avoid redundant full-package indexing during extraction; addPackageToCache still builds
+      // the single canonical .index.json for each installed package.
+      this.packageCacheManager.setMinimalMemory(true);
     } catch (Exception e) {
       throw new InitializationException("Failed to initialize the package repository", e);
     }
@@ -180,7 +183,7 @@ final class FilesystemPackageSourceProvider implements PackageSourceProvider {
 
       final var finalCachePath = this.configuration.cachePath().resolve(packageCoordinates);
       log.debug("Moving {} to final path {}", localDirectory.path(), finalCachePath);
-      FileUtils.copyDirectory(localDirectory.path().toFile(), finalCachePath.toFile(), true);
+      FileUtils.copyDirectory(localDirectory.path().toFile(), finalCachePath.toFile(), false);
       return toResolvedPackage(npmPackage);
     } catch (Exception exception) {
       throw new PackageLoadFailedException(
@@ -220,7 +223,7 @@ final class FilesystemPackageSourceProvider implements PackageSourceProvider {
       final NpmPackage npmPackage =
           packageCacheManager.loadPackageFromCacheOnly(packageId.name(), packageId.version());
       return toResolvedPackage(npmPackage);
-    } catch (IOException _) {
+    } catch (IOException ignored) {
       throw new PackageLoadFailedException("Failed to resolve package " + packageId.coordinates());
     }
   }

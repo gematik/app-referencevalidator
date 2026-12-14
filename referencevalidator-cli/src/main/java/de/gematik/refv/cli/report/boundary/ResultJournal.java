@@ -127,7 +127,8 @@ public final class ResultJournal implements AutoCloseable {
   public synchronized void append(@NonNull String source, @NonNull ContextResult result) {
     try {
       final var line =
-          objectMapper.writeValueAsBytes(new Entry(source, List.copyOf(result.messages())));
+          objectMapper.writeValueAsBytes(
+              new Entry(source, List.copyOf(result.messages()), result.packagesUsed()));
       final var buffer = ByteBuffer.allocate(line.length + 1).put(line).put(NEW_LINE).flip();
       while (buffer.hasRemaining()) {
         channel.write(buffer);
@@ -191,7 +192,7 @@ public final class ResultJournal implements AutoCloseable {
       }
       try {
         final var entry = objectMapper.readValue(line, Entry.class);
-        results.put(entry.source(), new ValidationResult(entry.messages()));
+        results.put(entry.source(), new ValidationResult(entry.messages(), entry.packagesUsed()));
       } catch (JsonProcessingException | RuntimeException e) {
         log.warn("Ignoring unreadable entry of result journal {}: {}", path, e.getMessage());
       }
@@ -199,5 +200,9 @@ public final class ResultJournal implements AutoCloseable {
     return results;
   }
 
-  record Entry(String source, List<ResultMessage> messages) {}
+  record Entry(String source, List<ResultMessage> messages, List<String> packagesUsed) {
+    Entry {
+      packagesUsed = packagesUsed == null ? List.of() : List.copyOf(packagesUsed);
+    }
+  }
 }

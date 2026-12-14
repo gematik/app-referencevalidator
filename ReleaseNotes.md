@@ -14,7 +14,7 @@
 
 ### changed
 
-- Project requires now Java 25
+- Project requires now Java 21
 - Project Structure
 - Validation Framework uses now the HL7 Core Validation Library instead of HAPI FHIR
 - Validation Results may differ from the older 2.x Versions consistently (see [Regressions](./docs/Regressions.md)))

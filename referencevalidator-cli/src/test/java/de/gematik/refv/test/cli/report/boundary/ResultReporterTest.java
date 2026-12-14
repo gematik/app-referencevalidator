@@ -37,7 +37,7 @@ import de.gematik.refv.lib.fhir_context.entity.TerminologyConfiguration;
 import de.gematik.refv.lib.validation.entity.ValidationOptions;
 import de.gematik.refv.lib.validation.entity.ValidationResult;
 import java.net.URI;
-import java.nio.file.AccessDeniedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -52,6 +52,45 @@ import org.junit.jupiter.api.io.TempDir;
 
 class ResultReporterTest {
   private final ResultReporter resultReporter = new ResultReporter();
+
+  @Test
+  void reportsValidationPackagesInHtmlAndJson(@TempDir Path tempDir) throws Exception {
+    final var source = "patient.json";
+    final var packagesUsed = List.of("hl7.fhir.r4.core#4.0.1", "example.fhir#1.2.3");
+    final var results =
+        Map.<String, ContextResult>of(
+            source,
+            new ValidationResult(
+                List.of(
+                    createValidSingleMessage(
+                        IssueSeverity.INFORMATION, "valid", "Resource is valid", "Patient")),
+                packagesUsed));
+    final var htmlReport = tempDir.resolve("package-report.html");
+    final var jsonReport = tempDir.resolve("package-report.json");
+    final var inspectedJsonReport = tempDir.resolve("inspected-package-report.json");
+
+    resultReporter.writeHtmlReport(results, htmlReport, "R4");
+    resultReporter.writeJsonReport(results, jsonReport);
+    resultReporter.writeJsonReport(results, inspectedJsonReport, Set.of());
+
+    final var htmlContent = Files.readString(htmlReport);
+    Assertions.assertTrue(htmlContent.contains("PACKAGES"));
+    Assertions.assertTrue(htmlContent.contains("hl7.fhir.r4.core#4.0.1"));
+    Assertions.assertTrue(
+        new ObjectMapper()
+            .readTree(jsonReport.toFile())
+            .get(source)
+            .get("packagesUsed")
+            .toString()
+            .contains("example.fhir#1.2.3"));
+    Assertions.assertTrue(
+        new ObjectMapper()
+            .readTree(inspectedJsonReport.toFile())
+            .get(source)
+            .get("packagesUsed")
+            .toString()
+            .contains("hl7.fhir.r4.core#4.0.1"));
+  }
 
   @DisplayName("Generating a report with missing/broken information leads to error")
   @Test
@@ -85,7 +124,8 @@ class ResultReporterTest {
   }
 
   @DisplayName(
-      "Generate a validation report for a single file, where INFORMATION and ERROR Severity Levels lead to invalid result")
+      "Generate a validation report for a single file, where INFORMATION and ERROR Severity Levels"
+          + " lead to invalid result")
   @Test
   void expertGenerateSingleReportSuccessfulWithErrorLevel() {
     Map<String, ContextResult> validationResultMap = new HashMap<>();
@@ -107,7 +147,8 @@ class ResultReporterTest {
   }
 
   @DisplayName(
-      "Generate a validation report for a single file, where INFORMATION and WARNING Severity Levels lead to valid result")
+      "Generate a validation report for a single file, where INFORMATION and WARNING Severity"
+          + " Levels lead to valid result")
   @Test
   void expertGenerateSingleReportSuccessfulWithWarningLevel() {
     Map<String, ContextResult> validationResultMap = new HashMap<>();
@@ -234,8 +275,17 @@ class ResultReporterTest {
   }
 
   @Test
-  void htmlValidationReportShowsModuleAndRedactsSecretsAndAbsolutePaths(@TempDir Path tempDir)
-      throws Exception {
+  void htmlValidationReportShowsModuleMetadata(@TempDir Path tempDir) throws Exception {
+    assertReportContainsMetadata(createReportWithSensitiveData(tempDir));
+  }
+
+  @Test
+  void htmlValidationReportRedactsSecretsAndAbsolutePaths(@TempDir Path tempDir) throws Exception {
+    assertReportRedactsSensitiveData(
+        createReportWithSensitiveData(tempDir), tempDir.resolve("redacted-report.html"));
+  }
+
+  private String createReportWithSensitiveData(Path tempDir) throws Exception {
     final var defaultContext = ContextConfiguration.defaultConfiguration();
     final var context =
         new ContextConfiguration(
@@ -271,13 +321,18 @@ class ResultReporterTest {
             createValidSingleResult(
                 IssueSeverity.INFORMATION,
                 "validation-info",
-                "Request failed for /home/private/fixture.json?token=message-secret and file:///opt/private/resource.xml Authorization: Bearer message-bearer; password=message-password; literal %NUM_FATAL%",
+                "Request failed for /home/private/fixture.json?token=message-secret and"
+                    + " file:///opt/private/resource.xml Authorization: Bearer message-bearer;"
+                    + " password=message-password; literal %NUM_FATAL%",
                 "Patient.name"));
     final var htmlReport = tempDir.resolve("redacted-report.html");
 
     resultReporter.writeHtmlReport(results, htmlReport, "R4", null, reportMetadata);
 
-    final var htmlContent = Files.readString(htmlReport);
+    return Files.readString(htmlReport);
+  }
+
+  private static void assertReportContainsMetadata(String htmlContent) {
     Assertions.assertTrue(htmlContent.contains("erp v1.2.3"));
     Assertions.assertTrue(htmlContent.contains("package-cache"));
     Assertions.assertTrue(htmlContent.contains("terminology-cache"));
@@ -291,6 +346,9 @@ class ResultReporterTest {
         htmlContent.contains(
             "<div class=\"summary-card infos\">\n            <div class=\"number\">1</div>"));
     Assertions.assertTrue(htmlContent.contains("[REDACTED]"));
+  }
+
+  private static void assertReportRedactsSensitiveData(String htmlContent, Path htmlReport) {
     Assertions.assertFalse(htmlContent.contains("/home/madduci/private-fixtures"));
     Assertions.assertFalse(htmlContent.contains("/home/private/fixture.json"));
     Assertions.assertFalse(htmlContent.contains("file:///opt/private/resource.xml"));
@@ -341,7 +399,7 @@ class ResultReporterTest {
   }
 
   @Test
-  void writeJsonTriggersErrorOnBadInput() {
+  void writeJsonTriggersErrorOnBadInput(@TempDir Path tempDir) throws Exception {
     final var reportPath = Path.of("/tmp/report.json");
     // null values
     final Map<String, ContextResult> nullResults = null;
@@ -352,7 +410,12 @@ class ResultReporterTest {
     Assertions.assertThrows(
         IllegalArgumentException.class,
         () -> resultReporter.writeJsonReport(emptyResults, reportPath));
-    // bad Path - apparently this works on windows, storing it in the current drive
+    // bad Path - a regular file blocks the creation of the parent directory.
+    // The resulting exception differs per OS (AccessDeniedException, FileAlreadyExistsException,
+    // FileSystemException with EROFS on the SIP-protected macOS root, ...), so the common
+    // superclass FileSystemException is asserted instead of a platform-specific subtype.
+    // Note: this check is skipped on Windows, where leading-slash paths resolve to the current
+    // drive and behave differently.
     if (!System.getProperty("os.name").toLowerCase().startsWith("win")) {
       final Map<String, ContextResult> validationResultMap =
           Map.of(
@@ -363,9 +426,10 @@ class ResultReporterTest {
                   "Code is not known, skipping",
                   "code.coding.code"));
 
-      final var notExistingReport = Path.of("/this/does/not/exist/report.json");
+      final var blocker = Files.createFile(tempDir.resolve("blocker"));
+      final var notExistingReport = blocker.resolve("report.json");
       Assertions.assertThrows(
-          AccessDeniedException.class,
+          FileSystemException.class,
           () -> resultReporter.writeJsonReport(validationResultMap, notExistingReport));
     }
   }

@@ -75,10 +75,10 @@ class ModuleLoadingRequirementsTest {
       case "R1.3" -> {
         var older = writeJar("older.jar", manifest("example", "1.0"), true);
         var newer = writeJar("newer.jar", manifest("example", "9.0"), true);
-        try (var _ = mockStatic(Files.class, directoryListing(modules, older, newer))) {
+        try (var ignored = mockStatic(Files.class, directoryListing(modules, older, newer))) {
           assertEquals(older, loader.forValidation(modules, "example").orElseThrow().modulePath());
         }
-        try (var _ = mockStatic(Files.class, directoryListing(modules, newer, older))) {
+        try (var ignored = mockStatic(Files.class, directoryListing(modules, newer, older))) {
           assertEquals(newer, loader.forValidation(modules, "example").orElseThrow().modulePath());
         }
       }
@@ -229,7 +229,8 @@ class ModuleLoadingRequirementsTest {
     var previousLevel = logger.getLevel();
     logger.setLevel(Level.WARN);
     logger.addAppender(appender);
-    try (var _ = mockStatic(Files.class, directoryListing(modules, corrupt, invalid, valid))) {
+    try (var ignored =
+        mockStatic(Files.class, directoryListing(modules, corrupt, invalid, valid))) {
       assertEquals(valid, loader.forValidation(modules, "example").orElseThrow().modulePath());
       assertTrue(diagnostics.stream().anyMatch(message -> identifiesFailure(message, corrupt)));
       assertTrue(diagnostics.stream().anyMatch(message -> identifiesFailure(message, invalid)));

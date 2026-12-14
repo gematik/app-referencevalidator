@@ -107,7 +107,8 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
       var profileInResource = extractProfileFromResource(resource);
       if (profileInResource.isEmpty()) {
         throw new MissingProfileDefinitionException(
-            "FHIR resources without a referenced profile are currently unsupported. Please provide a profile parameter or a profile in the resource meta.profile element.");
+            "FHIR resources without a referenced profile are currently unsupported. Please provide"
+                + " a profile parameter or a profile in the resource meta.profile element.");
       }
 
       var profileForValidation =
@@ -164,7 +165,7 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
       @NonNull FhirResource fhirResource, @NonNull FhirRelease fhirRelease) throws IOException {
     try (var input = fhirResource.inputStream()) {
       return switch (fhirRelease) {
-        case R4Version _ ->
+        case R4Version ignored ->
             fhirResource instanceof JsonFhirResource
                 ? new org.hl7.fhir.r4.formats.JsonParser().parse(input)
                 : new org.hl7.fhir.r4.formats.XmlParser().parse(input);
@@ -181,14 +182,15 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
       @NonNull ValidationOptions validationOptions,
       @NonNull ValidationModuleIndex validationModuleIndex) {
 
+    var profileFilterRegex = validationOptions.profileFilterRegex();
     // Verify first that the Profile Filter Regular Expression matches against any of the declared
     // resources
-    if (validationOptions.profileFilterRegex() != null
-        && hasNoMatchingProfile(profileInResource, validationOptions.profileFilterRegex())) {
+    if (profileFilterRegex != null && hasNoMatchingProfile(profileInResource, profileFilterRegex)) {
       throw new ProfileMismatchException(
           String.format(
-              "The referenced profiles in the resource does not match the profile filter: %s. Referenced profile: %s",
-              validationOptions.profileFilterRegex(), profileInResource));
+              "The referenced profiles in the resource does not match the profile filter: %s."
+                  + " Referenced profile: %s",
+              profileFilterRegex, profileInResource));
     }
 
     if (Objects.nonNull(validationOptions.profileToValidate())) {
@@ -213,9 +215,12 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
       return resolvedProfile.get();
     }
     if (validationModuleIndex.errorOnUnknownProfile()) {
-      log.debug(
-          "Profile {} has no module package mapping; deferring availability checks to the FHIR context",
-          profile.value());
+      if (log.isDebugEnabled()) {
+        log.debug(
+            "Profile {} has no module package mapping; deferring availability checks to the FHIR"
+                + " context",
+            profile.value());
+      }
       return profile;
     }
     if (log.isWarnEnabled()) {
@@ -288,7 +293,8 @@ public class DefaultProfileValidityExtractor implements ProfileValidityExtractor
       };
     } catch (Exception e) {
       log.debug(
-          "Could not extract a usable validity date using expression '{}', continuing without a date",
+          "Could not extract a usable validity date using expression '{}', continuing without a"
+              + " date",
           expression,
           e);
       return Optional.empty();

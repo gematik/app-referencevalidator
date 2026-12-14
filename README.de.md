@@ -27,19 +27,19 @@
     <li><a href="#mitarbeit">Mitarbeit</a></li>
     <li><a href="#lizenz">Lizenz</a></li>
     <li><a href="#zusätzliche-hinweise-und-haftungsausschluss-der-gematik-gmbh">Zusätzliche Hinweise und Haftungsausschluss</a></li>
-    <li><a href="#mitarbeit-und-danksagungen">Mitarbeit und Danksagungen</a></li>
+    <li><a href="#danksagungen">Danksagungen</a></li>
     <li><a href="#kontakt">Kontakt</a></li>
   </ol>
 </details>
 
 ## Über das Projekt
 
-Der Referenzvalidator ermöglicht die erweiterte Validierung von FHIR-Ressourcen, die im deutschen Gesundheitswesen und
-in Anwendungen der Telematikinfrastruktur (TI) eingesetzt werden. Er liefert eine maßgebliche Einschätzung der
-Datenvalidität und kann als Referenz für weitere FHIR-Validatoren in TI-Anwendungen dienen.
+Der Referenzvalidator validiert FHIR-Ressourcen, die im deutschen Gesundheitswesen und in Anwendungen der
+Telematikinfrastruktur (TI) eingesetzt werden. Er liefert eine maßgebliche Einschätzung der Datenvalidität und dient
+als Referenz für weitere FHIR-Validatoren in TI-Anwendungen.
 
-Weitere Informationen enthalten
-die [Use Cases, Anforderungen, Architektur und der Entwicklungsprozess](docs/concept/concept.md).
+Weitere Informationen zu Anwendungsfällen, Anforderungen, Architektur und Entwicklungsprozess enthält
+das [Konzept](docs/concept/concept.md).
 
 > [!WARNING]
 > Nutzer sind für den Betrieb des Referenzvalidators in ihren Anwendungen und Systemlandschaften verantwortlich. Die
@@ -63,7 +63,7 @@ außerdem [E-Rezept: Technische Verarbeitbarkeit, Schiedsrichter-Rolle und Probl
 
 ### Release Notes
 
-Die [Release Notes](ReleaseNotes.md) beschreiben die Änderungen.
+Die [Release Notes](ReleaseNotes.md) enthalten Informationen zu den Änderungen.
 
 ## Funktionen
 
@@ -83,14 +83,21 @@ Die [Release Notes](ReleaseNotes.md) beschreiben die Änderungen.
 ### Validierungsmodule
 
 Ab Version 3.0 werden die Validierungsmodule `erp`, `eau` und das experimentelle Modul `erpta7` nicht mehr zusammen mit
-der CLI-Anwendung des Referenzvalidators ausgeliefert. Enthalten sind nur die FHIR-Core-Definitionen für R4 und R5.
+der CLI-Anwendung ausgeliefert. Diese enthält nur die FHIR-Core-Definitionen für R4 und R5.
 
-Die Module werden in einem eigenen Repository gepflegt und können zur Laufzeit geladen werden. Legen Sie die
-Modul-JAR-Dateien im Dateisystem ab und übergeben Sie der CLI den Pfad zum Plugin-Verzeichnis sowie den Namen des
-gewünschten Moduls. Pro Anwendungsausführung kann jeweils nur ein Plugin geladen werden.
+Die Module werden in eigenen Repositories gepflegt und können zur Laufzeit geladen werden. Legen Sie die Modul-JAR-Datei
+im Dateisystem ab und übergeben Sie der CLI das Plugin-Verzeichnis sowie den Namen des zu ladenden Moduls. Pro
+Anwendungsausführung kann nur ein Modul geladen werden.
 
-Sehen Sie die [Module User Anleitung](./docs/user-guide/module-user-guide.md) für weitere Informationen zur Entwicklung
-eigener Validierungsmodule.
+Weitere Informationen zur Entwicklung eigener Validierungsmodule enthält
+die [Anleitung zur Modulentwicklung](./docs/user-guide/module-user-guide.md).
+
+> [!WARNING]
+> Die im
+> [app-referencevalidator-plugins-Repository](https://github.com/gematik/app-referencevalidator-plugins/releases)
+> verfügbaren
+> Validierungsmodule sind aufgrund interner Formatänderungen und des geänderten Snapshot-Generierungsprozesses nicht
+> mit Version 3.0 des Referenzvalidators kompatibel.
 
 | Validation Module  | Description                                  | Release                                                                                                                                                                                                                               |
 |--------------------|----------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -110,23 +117,15 @@ eigener Validierungsmodule.
 | isik6              | Informationssystem für Krankenhäuser Stufe 6 | [![Latest release](https://img.shields.io/github/v/release/gematik/app-referencevalidator-module-isik6?label=release&logo=github)](https://github.com/gematik/app-referencevalidator-module-isik6/releases)                           |
 | vsdm2              | VSDM 2                                       | [![Latest release](https://img.shields.io/github/v/release/gematik/app-referencevalidator-module-vsdm2?label=release&logo=github)](https://github.com/gematik/app-referencevalidator-module-vsdm2/releases)                           |
 
-> [!WARNING]
-> Die in
-dem [app-referencevalidator-plugins Repository](https://github.com/gematik/app-referencevalidator-plugins/releases)
-> verfügbaren
-> Validierungsmodule sind aufgrund interner Formatänderungen und des Snapshot-Generierungsprozesses nicht mit Version
-> 3.0
-> des Referenzvalidators kompatibel.
-
 ## Erste Schritte
 
 ### Voraussetzungen
 
 Der Referenzvalidator wird als Java-Bibliothek und als CLI-Anwendung bereitgestellt.
 
-Für den Bau dieses Projekts benötigen Sie:
+Für den Bau des Projekts benötigen Sie:
 
-- Java JDK 25 oder höher
+- Java JDK 21 oder höher
 - Apache Maven 3.9 oder höher
 
 ### Installation
@@ -168,9 +167,8 @@ der [Dokumentation zur Kommandozeile](./docs/user-guide/cli-user-guide.md).
 #### Plugins mit der CLI verwenden
 
 Legen Sie die Plugin-`.jar`-Dateien in einem Verzeichnis namens `plugins` oder in einem anderen konfigurierten
-Verzeichnis
-ab. Übergeben Sie den Pfad mit `--modules-folder` und wählen Sie das Modul mit `--module-name` aus, oder nutzen Sie die
-Parametern in der YAML Konfigurationsdatei.
+Verzeichnis ab. Übergeben Sie den Pfad mit `--modules-folder` und wählen Sie das Modul mit `--module-name` aus. Sie
+können die Parameter alternativ in der YAML-Konfigurationsdatei festlegen.
 
 Beispiel für die Verzeichnisstruktur:
 
@@ -226,15 +224,11 @@ Die geltenden Bedingungen finden Sie in der [LICENSE-Datei](./LICENSE).
    Compliance und unsere Prozesse zu verbessern. Wenn Sie Probleme feststellen oder Hinweise, Vorschläge oder Kommentare
    haben, kontaktieren Sie uns unter ospo@gematik.de.
 
-## Mitarbeit und Danksagungen
+## Danksagungen
 
-Beiträge, Vorschläge, Fehlerberichte und Feature Requests sind willkommen. Reichen Sie diese
-über [GitHub Issues](https://github.com/gematik/app-referencevalidator/issues) oder per E-Mail
-an [referenzvalidator@gematik.de](mailto:referenzvalidator@gematik.de) ein.
-
-Teile dieses Projekts basieren auf
-dem [ABDA E-Rezept-Referenzvalidator](https://github.com/DAV-ABDA/eRezept-Referenzvalidator/) (Copyright 2022 Deutscher
-Apothekerverband, DAV), der unter der [Apache-Lizenz, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0) steht.
+Teile dieses Projekts basieren auf dem
+[ABDA E-Rezept-Referenzvalidator](https://github.com/DAV-ABDA/eRezept-Referenzvalidator/) (Copyright 2022 Deutscher
+Apothekerverband, DAV) und stehen unter der [Apache-Lizenz, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
 ## Kontakt
 

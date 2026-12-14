@@ -33,29 +33,29 @@ import java.nio.file.Path;
 import java.util.Optional;
 import org.jspecify.annotations.NonNull;
 
-/// Module loading returns metadata only. Package import belongs to Package Resolver.
+// Module loading returns metadata only. Package import belongs to Package Resolver.
 public interface ModuleLoader {
   String MANIFEST_PATH = "META-INF/config.yaml";
   String PACKAGE_PATH = "package/";
   String MODULE_DEFINITION_PATH =
       "META-INF/services/" + FhirValidationModule.class.getCanonicalName();
 
-  /// Returns the first valid JAR whose manifest name matches case-insensitively, or an empty result
-  /// when no match exists. Invalid candidates are skipped with diagnostics. An invalid or
-  /// unreadable directory is a loading failure, not an absent module.
+  // Returns the first valid JAR whose manifest name matches case-insensitively, or an empty result
+  // when no match exists. Invalid candidates are skipped with diagnostics. An invalid or
+  // unreadable directory is a loading failure, not an absent module.
   default @NonNull Optional<ValidationModule> forValidation(
       @NonNull Path directory, @NonNull String name) throws LoadModuleException {
     throw new LoadModuleException("This loader does not support validation-module search");
   }
 
-  /// Reads `META-INF/config.yaml` below a module root, not a direct manifest-file path. A missing
-  /// or invalid manifest is a loading failure. The returned module retains the supplied root.
+  // Reads `META-INF/config.yaml` below a module root, not a direct manifest-file path. A missing
+  // or invalid manifest is a loading failure. The returned module retains the supplied root.
   default @NonNull Optional<ValidationModule> forSnapshotGeneration(@NonNull Path modulePath)
       throws LoadModuleException {
     throw new LoadModuleException("This loader does not support snapshot-module loading");
   }
 
-  /// The default loader supports validation JAR search, not snapshot-module loading.
+  // The default loader supports validation JAR search, not snapshot-module loading.
   static ModuleLoader defaultLoader() {
     return new JarValidationModuleLoader(YAMLMapperProvider.getMapper());
   }

@@ -254,7 +254,7 @@ class FhirContextRegressionTest {
     }
   }
 
-  /// Requirement R6.2
+  // Requirement R6.2
   @EnabledIfEnvironmentVariable(named = "RUN_REGRESSION_TESTS", matches = "true")
   @Test
   void clonedContextsPreserveConcurrentResultsForRealIgPackageGroupsAndTerminology()

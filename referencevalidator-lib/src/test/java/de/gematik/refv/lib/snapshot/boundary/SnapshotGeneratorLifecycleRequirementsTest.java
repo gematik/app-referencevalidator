@@ -62,13 +62,13 @@ class SnapshotGeneratorLifecycleRequirementsTest {
     when(context.cachePath()).thenReturn(tempDir.resolve("package-cache"));
     when(contextProvider.snapshotGenerationContext(configuration, corePackages))
         .thenReturn(context);
-    doAnswer(_ -> Files.deleteIfExists(ownedResource)).when(context).close();
+    doAnswer(ignored -> Files.deleteIfExists(ownedResource)).when(context).close();
 
     try (var providers = mockStatic(ContextProvider.class);
-        var _ =
+        var ignoredConstruction =
             mockConstruction(
                 DefaultPackageResolver.class,
-                (resolver, _) ->
+                (resolver, ignoredContext) ->
                     when(resolver.loadCore(configuration.fhirRelease()))
                         .thenReturn(corePackages))) {
       providers.when(ContextProvider::defaultProvider).thenReturn(contextProvider);

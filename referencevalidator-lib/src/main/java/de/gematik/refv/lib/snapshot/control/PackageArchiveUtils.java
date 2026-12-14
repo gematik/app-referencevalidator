@@ -647,7 +647,7 @@ final class PackageArchiveUtils {
           finalArchive,
           StandardCopyOption.ATOMIC_MOVE,
           StandardCopyOption.REPLACE_EXISTING);
-    } catch (AtomicMoveNotSupportedException _) {
+    } catch (AtomicMoveNotSupportedException ignored) {
       log.debug(
           "Atomic archive publication is not supported for {}. "
               + "Falling back to a regular replacement move.",

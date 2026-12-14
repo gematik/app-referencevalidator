@@ -81,7 +81,8 @@ public class SnapshotGeneratorCommand extends BaseCommand {
   @CommandLine.Option(
       names = {"-s", "--source"},
       description =
-          "Remote Package Coordinates (config#version) or the path to a single package (.tgz) or the path to a directory containing dependencies",
+          "Remote Package Coordinates (config#version) or the path to a single package (.tgz) or"
+              + " the path to a directory containing dependencies",
       required = false)
   private Path sourcePackagePath;
 
@@ -113,7 +114,8 @@ public class SnapshotGeneratorCommand extends BaseCommand {
       names = {"-p", "--packages"},
       split = ",",
       description =
-          "Comma-separated list of package coordinates (e.g. config#version) to generate snapshots for. If omitted, all FHIR dependencies are processed.",
+          "Comma-separated list of package coordinates (e.g. config#version) to generate snapshots"
+              + " for. If omitted, all FHIR dependencies are processed.",
       required = false)
   private final Set<String> userPackageNames = Set.of();
 
@@ -256,26 +258,25 @@ public class SnapshotGeneratorCommand extends BaseCommand {
       @NonNull SnapshotCliConfig cliConfig) {
 
     final Map<String, ContextResult> resultMap = new HashMap<>();
-    log.info("Loading module {}...", Objects.requireNonNull(cliConfig.module()).manifestPath());
+    final var module = Objects.requireNonNull(cliConfig.module());
+    log.info("Loading module {}...", module.manifestPath());
 
     // read the packages to load
-    final var packageGroups = getPackageGroupsForModule(cliConfig.module());
+    final var packageGroups = getPackageGroupsForModule(module);
     final var packagesToGenerate =
         packageGroups.values().stream().flatMap(List::stream).collect(Collectors.toSet());
     // import packages in cache
     cacheModulePackages(
-        cliConfig.context().packageLoading(),
-        cliConfig.module().sourcePackagesPath(),
-        packagesToGenerate);
+        cliConfig.context().packageLoading(), module.sourcePackagesPath(), packagesToGenerate);
     // Filter Packages
     final var filteredPackageGroups = filterPackageGroupsByUser(packageGroups);
     log.debug("Package groups to process: {}", filteredPackageGroups);
 
-    for (var packageGroup : filteredPackageGroups.entrySet()) {
-      log.info(
-          "### Initializing the Snapshot Generator for package group {}", packageGroup.getKey());
-      try (SnapshotGenerator snapshotGenerator =
-          SnapshotGeneratorFactory.fromConfiguration(cliConfig.context())) {
+    log.info("### Initializing the Snapshot Generator for module package groups");
+    try (SnapshotGenerator snapshotGenerator =
+        SnapshotGeneratorFactory.fromConfiguration(cliConfig.context())) {
+      for (var packageGroup : filteredPackageGroups.entrySet()) {
+        log.info("### Generating snapshots for package group {}", packageGroup.getKey());
         final var result =
             snapshotGenerator.generateSnapshots(
                 new SnapshotGenerationRequest(

@@ -42,7 +42,7 @@ metadata alone does not configure a validator or apply module policies.
 
 ## 4.3 Package-selection algorithm (validity periods)
 
-The heart of the validation is choosing the right FHIR packages for a resource:
+Package selection determines which FHIR definitions are available when validating a resource:
 
 1. Parse the resource and read its single top-level profile. R4 profile and date extraction uses
    the R4 model directly, without converting embedded resources to another FHIR release.
@@ -70,15 +70,18 @@ The heart of the validation is choosing the right FHIR packages for a resource:
 `ValidationModuleIndex` builds a lookup from loaded module metadata. `DefaultProfileValidityExtractor`
 reads the profile and date, while `ValidationPackageSelector` applies the period-check policy.
 For validation, the CLI separately projects the manifest's supported profile bases, names, versions,
-defaults, and `errorOnUnknownProfile` setting into `ModuleProfilePolicy`. When the setting is true, a requested definition/version missing from the loaded FHIR context fails
-validation. When false, the validator warns and continues with core FHIR validation without claiming
-the requested profile was validated. A profile loaded in context can be validated even if its
-canonical base is not declared as a module family. Embedded Bundle/Parameters resources are always
-recursively validated when module policy is active, in the parent's context and package set,
-including transitive dependencies. If an embedded profile has a configured validity-date
-expression, it is evaluated against that child using the same date-precision rules and must select
-the parent's package group; a mismatch fails without loading another group. These rules apply to
-module-backed validation, not to every direct validator call.
+defaults, and `errorOnUnknownProfile` setting into `ModuleProfilePolicy`. If the setting is enabled,
+a requested definition or version that is missing from the loaded FHIR context causes validation to
+fail. If it is disabled, the validator warns and continues with core FHIR validation; it does not
+claim to have validated the requested profile. A profile loaded in the context can still be
+validated even when its canonical base is not declared as a module family.
+
+When module policy is active, embedded Bundle and Parameters resources are always recursively
+validated in the parent's context and package set, including transitive dependencies. If an embedded
+profile has a configured validity-date expression, the validator evaluates it against that child
+using the same date-precision rules. The expression must select the parent's package group; a
+mismatch fails validation without loading another group. These rules apply to module-backed
+validation, not to every direct validator call.
 
 When a resource declares `X.Y` and a matching full-version profile such as `X.Y.Z` is selected, the
 context registers a deep-copied alias under the requested canonical version for that isolated

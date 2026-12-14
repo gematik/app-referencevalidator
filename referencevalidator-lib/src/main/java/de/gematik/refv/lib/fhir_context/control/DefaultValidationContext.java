@@ -87,6 +87,7 @@ class DefaultValidationContext implements ValidationContext {
   private final ContextConfiguration contextConfiguration;
   private final ValidationEngine validationEngine;
   private final ManagedTemporaryDirectory terminologyCacheLease;
+  private FHIRPathEngine contextFhirPathEngine;
 
   public DefaultValidationContext(
       @NonNull ContextConfiguration contextConfiguration,
@@ -234,7 +235,7 @@ class DefaultValidationContext implements ValidationContext {
 
   private void assertEmbeddedPackageGroupsMatchParent(
       Element root, String parentPackageGroup, ModuleProfilePolicy moduleProfilePolicy) {
-    var fhirPathEngine = new FHIRPathEngine(validationEngine.getContext());
+    var fhirPathEngine = resolveFhirPathEngine();
     for (var embeddedResource : EmbeddedResourceExtractor.extract(root)) {
       for (var profile : embeddedResource.profiles()) {
         var dateSource = moduleProfilePolicy.validityDateSource(profile);
@@ -323,7 +324,7 @@ class DefaultValidationContext implements ValidationContext {
   private Optional<LocalDate> parseDate(String value) {
     try {
       return Optional.of(LocalDate.parse(value));
-    } catch (DateTimeParseException _) {
+    } catch (DateTimeParseException ignored) {
       return Optional.empty();
     }
   }
@@ -337,7 +338,7 @@ class DefaultValidationContext implements ValidationContext {
     try {
       return Optional.of(
           LocalDate.ofInstant(OffsetDateTime.parse(value).toInstant(), EUROPE_BERLIN));
-    } catch (DateTimeException _) {
+    } catch (DateTimeException ignored) {
       return Optional.empty();
     }
   }
@@ -345,7 +346,7 @@ class DefaultValidationContext implements ValidationContext {
   private Optional<LocalDate> parseLocalDateTime(String value) {
     try {
       return Optional.of(LocalDateTime.parse(value).toLocalDate());
-    } catch (DateTimeException _) {
+    } catch (DateTimeException ignored) {
       return Optional.empty();
     }
   }
@@ -399,11 +400,19 @@ class DefaultValidationContext implements ValidationContext {
     }
   }
 
+  private FHIRPathEngine resolveFhirPathEngine() {
+    if (contextFhirPathEngine == null) {
+      contextFhirPathEngine = new FHIRPathEngine(validationEngine.getContext());
+    }
+    return contextFhirPathEngine;
+  }
+
   /** Returns versions of definitions with the requested canonical URL loaded in this context. */
   private List<String> loadedProfileVersions(ProfileCanonical profile) {
-    return validationEngine.getContext().fetchResourcesByType(StructureDefinition.class).stream()
-        .filter(structureDefinition ->
-            profile.canonical().toString().equals(structureDefinition.getUrl()))
+    return validationEngine
+        .getContext()
+        .fetchResourceVersions(StructureDefinition.class, profile.canonical().toString())
+        .stream()
         .filter(StructureDefinition::hasVersion)
         .map(StructureDefinition::getVersion)
         .distinct()

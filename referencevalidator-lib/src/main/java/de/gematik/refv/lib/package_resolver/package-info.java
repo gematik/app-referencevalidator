@@ -108,7 +108,8 @@
 ///   `LocalArchive` identify remote coordinates, local package directories, and local `.tgz`
 ///   archives, respectively.
 /// - `PackageResolutionRequest` contains the package sources to resolve.
-/// - `ResolvedPackage` contains a package identity, cache location, and direct dependencies.
+/// - `ResolvedPackage` contains a package identity, resolved package location (extracted directory
+///   or `.tgz` archive), and direct dependencies.
 /// - `PackageResolution` contains the ordered resolved packages returned for a request.
 /// - `DependencyGraph` models package dependencies with edges from each dependency to the package
 ///   that requires it; its topological order places every dependency before its dependent package.

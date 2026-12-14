@@ -1,30 +1,30 @@
 # Regressions from the Version 2.16.x to 3.0.0
 
-With the upgrade of the Reference Validator to 3.0.0, we have swapped the core FHIR Engine from the HAPI FHIR Framework
-to use the HL7 Core Validation library.
+With version 3.0.0, the Reference Validator replaces the HAPI FHIR Framework as its core validation engine with the
+HL7 Core Validation library.
 
-The upgrade brings some breaking changes and also strong regressions in the existing tests: we collect them in this
-document as future reference and help also with the migration to the newer version of the Validator.
+This upgrade introduces breaking changes and regressions in existing tests. This document records them as a reference
+for future work and to support migration to the new validator version.
 
-## R1 - No allowed double quotes in FHIR Path Expressions
+## R1 - Double quotes are not allowed in FHIRPath expressions
 
-The newer version of the Validator does not allow FHIR Path Expressions that are using double quotes (""), since it
-isn't conform to the standard. Older FHIR Profiles that use such Expressions won't be able to be validated.
+The newer validator does not accept FHIRPath expressions that use double quotes (`""`), because they do not conform to
+the standard. Older FHIR profiles that use such expressions cannot be validated.
 
 ## R2 - Unknown Code Systems are not marked as Error
 
-If a Code System can't be resolved during the validation operation (e.g. in offline mode, without an existing
-Terminology Server), the Validator returns a `WARNING` message instead of `ERROR`.
+If a CodeSystem cannot be resolved during validation (for example, in offline mode without an available terminology
+server), the validator returns a `WARNING` instead of an `ERROR`.
 
 ## R3 - References in Bundle are marked as Error when not found
 
-If a Bundle contains external URLs or references to other Resources, which aren't available or don't match in the Bundle
-itself, these are marked as `ERROR`.
+If a Bundle contains external URLs or references to other resources that are unavailable or do not resolve within the
+Bundle, the validator reports them as `ERROR`.
 
 ## R4 - CodeSystems and ValueSets resolution
 
-If CodeSystems and ValueSets in FHIR Profile don't contain a declared version, they are automatically matched against
-the latest FHIR Release Version (for the time being, R5).
+If CodeSystems and ValueSets in a FHIR profile do not declare a version, they are automatically matched against
+the latest FHIR release version (currently R5).
 If you want to suppress the validation error that might come from this, you need to add a Message Transformation entry
 in your configuration file, like:
 
@@ -55,7 +55,9 @@ configuration will result in an error ("Unknown Profile").
 
 ## R7 - Package Selection Strategy
 
-The older validator could appear to choose the right package because it tried the configured package lists until one validated. The current validator selects one package group before validation. If a date is absent, that group must be explicitly configured as the version’s open-ended fallback.
+The older validator could appear to choose the right package because it tried the configured package lists until one
+validated. The current validator selects a single package group before validation. If no date is available, that group
+must be explicitly configured as the version's open-ended fallback.
 
 ### What the older validator did
 

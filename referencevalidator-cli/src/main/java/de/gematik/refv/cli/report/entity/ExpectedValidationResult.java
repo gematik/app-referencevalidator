@@ -35,12 +35,14 @@ public record ExpectedValidationResult(
     @NonNull Validity expected,
     @NonNull Validity actual,
     boolean expectationMatched,
-    @NonNull Collection<ResultMessage> messages) {
+    @NonNull Collection<ResultMessage> messages,
+    @NonNull List<String> packagesUsed) {
 
   public ExpectedValidationResult {
     Objects.requireNonNull(expected, "The expected validity cannot be null");
     Objects.requireNonNull(actual, "The actual validity cannot be null");
     messages = List.copyOf(Objects.requireNonNull(messages, "The messages cannot be null"));
+    packagesUsed = List.copyOf(Objects.requireNonNull(packagesUsed, "packagesUsed"));
   }
 
   public enum Validity {

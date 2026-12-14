@@ -130,7 +130,12 @@ public class ResultReporter {
       final ExpectedValidationResult expectedResult =
           expectedInvalidSources == null
               ? null
-              : expectedValidationResult(result.getKey(), messages, counts, expectedInvalidSources);
+              : expectedValidationResult(
+                  result.getKey(),
+                  messages,
+                  counts,
+                  expectedInvalidSources,
+                  result.getValue().packagesUsed());
       appendValidationResult(stringBuilder, result.getKey(), messages, counts, expectedResult);
       if (expectedResult != null) {
         expectationsMatched &= expectedResult.expectationMatched();
@@ -232,11 +237,19 @@ public class ResultReporter {
           expectedInvalidSources != null && expectedInvalidSources.contains(result.getKey());
       var counts =
           appendHtmlMessages(
-              messageCardsBuilder, result.getKey(), result.getValue().messages(), expectedInvalid);
+              messageCardsBuilder,
+              result.getKey(),
+              result.getValue().messages(),
+              result.getValue().packagesUsed(),
+              expectedInvalid);
       if (expectedInvalidSources != null) {
         final var expectedResult =
             expectedValidationResult(
-                result.getKey(), result.getValue().messages(), counts, expectedInvalidSources);
+                result.getKey(),
+                result.getValue().messages(),
+                counts,
+                expectedInvalidSources,
+                result.getValue().packagesUsed());
         messageCardsBuilder.append(generateExpectedResultEntry(result.getKey(), expectedResult));
         expectationsMatched &= expectedResult.expectationMatched();
       }
@@ -694,7 +707,8 @@ public class ResultReporter {
       String source,
       java.util.Collection<ResultMessage> messages,
       MessageCounts counts,
-      Set<String> expectedInvalidSources) {
+      Set<String> expectedInvalidSources,
+      java.util.List<String> packagesUsed) {
     final boolean expectedInvalid = expectedInvalidSources.contains(source);
     final boolean actualInvalid = counts.errors() > 0 || counts.fatalErrors() > 0;
     return new ExpectedValidationResult(
@@ -705,7 +719,8 @@ public class ResultReporter {
             ? ExpectedValidationResult.Validity.INVALID
             : ExpectedValidationResult.Validity.VALID,
         expectedInvalid == actualInvalid,
-        messages);
+        messages,
+        packagesUsed);
   }
 
   private ExpectedValidationResult.Validity expectedResultValidity(MessageCounts counts) {
@@ -782,12 +797,16 @@ public class ResultReporter {
       StringBuilder messageCardsBuilder,
       String source,
       Iterable<ResultMessage> messages,
+      java.util.List<String> packagesUsed,
       boolean expectedInvalid) {
     long total = 0;
     long errors = 0;
     long fatalErrors = 0;
     long warnings = 0;
     long information = 0;
+    if (!packagesUsed.isEmpty()) {
+      messageCardsBuilder.append(generatePackagesUsedEntry(source, packagesUsed));
+    }
     for (var message : messages) {
       total++;
       if (IssueSeverity.FATAL.equals(message.severity())) {
@@ -805,6 +824,20 @@ public class ResultReporter {
       messageCardsBuilder.append(generateSingleMessageEntry(source, message, expectedInvalid));
     }
     return new MessageCounts(total, errors, fatalErrors, warnings, information);
+  }
+
+  private String generatePackagesUsedEntry(String source, java.util.List<String> packagesUsed) {
+    return """
+    <div class="message information">
+        <div class="message-header">
+            <span class="badge information">Packages</span>
+            <span class="message-id">PACKAGES</span>
+            <span class="message-content">%s : %s</span>
+        </div>
+    </div>
+    """
+        .formatted(
+            safeHtmlText(displaySource(source)), safeHtmlText(String.join(", ", packagesUsed)));
   }
 
   private @NonNull String generateSingleMessageEntry(
@@ -882,7 +915,11 @@ public class ResultReporter {
         expectedResults.put(
             result.getKey(),
             expectedValidationResult(
-                result.getKey(), messages, countMessages(messages), expectedInvalidSources));
+                result.getKey(),
+                messages,
+                countMessages(messages),
+                expectedInvalidSources,
+                result.getValue().packagesUsed()));
       }
       objectMapper.writeValue(outputPath.toFile(), expectedResults);
     }

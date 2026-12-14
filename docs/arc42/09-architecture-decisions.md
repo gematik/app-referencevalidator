@@ -25,6 +25,7 @@ The evidence and consequences are summarized here, followed by the rationale for
 | Capability boundaries | Use the six library package contracts to allocate responsibility.                                                      | `config_parser`, `fhir_context`, `package_resolver`, `snapshot`, `validation`, and `valmodule` each have a `package-info.java` contract. | Configuration source loading belongs to consumers, archive import to Package Resolver, and workflows to Validation and Snapshot. Contract discrepancies remain explicit debt.   |
 | Module lifecycle      | Publish module content separately using an external template and the managed module parent.                            | `validation-module-parent` configures CLI executions at `generate-resources` and `verify`.                                               | Module publishers can release content independently, but must test it with a compatible validator and retain the generated artifacts. The template is not a runtime dependency. |
 | Cache ownership       | Separate persistent package caches from library-owned temporary terminology caches.                                    | Snapshot download configuration and shared temporary-directory ownership in FHIR Context.                                                | Operators manage persistent and explicit caches. Closing the last sharing context removes a library-owned temporary terminology cache.                                          |
+| Snapshot context & I/O | Use `SimpleWorkerContext` directly for snapshots, load `.tgz` dependencies in memory, cache generated-core bases, and share a batch core template for validation. | Implemented in `SnapshotWorkerContextFactory`, `DefaultSnapshotGenerationContext`, `ContextPackageLoader`, `DefaultPackageProcessor`, and `BatchCoreValidationTemplateFactory`. | Eliminates per-package `ValidationEngine` rebuilds and thousands of small-file filesystem `open()` calls across platforms without weakening dependency isolation (snapshot R1.4). |
 
 ## 9.2 Decision rationale and alternatives
 
@@ -107,6 +108,26 @@ Treating all directories as library-owned could delete caller-managed data. Expl
 remain caller-owned. Operators must define retention and access controls for persistent locations.
 See [resource ownership](08-cross-cutting-concepts.md).
 
+### D11 — Lightweight snapshot context, in-memory dependency loading, and two-level batch templates
+
+Use HL7's `SimpleWorkerContext` directly for snapshot generation (via `SnapshotWorkerContextFactory`)
+instead of instantiating a full `ValidationEngine`, pass completed transitive dependencies directly
+as `.tgz` archives streamed into memory (`NpmPackage.fromPackage(...)`), and cache the bootstrapped
+generated-core `SimpleWorkerContext` per archive fingerprint so downstream packages clone it in
+memory (`new SimpleWorkerContext(base)`) rather than rebuilding from disk on every package. For
+validation, share a batch-scoped core `ValidationContext` template per `ContextConfiguration` across
+package groups in `DefaultBatchValidationContextProvider` and resolve loaded profile versions in
+O(1) via `fetchResourceVersions`.
+
+* **Alternatives considered:** Rebuilding a `ValidationEngine` from extracted directories on every
+  package (rejected: $O(N \times \text{core load})$ time and severe small-file `open()` overhead on
+  filesystems with higher per-open latency such as APFS/macOS); sharing a single mutable
+  `SimpleWorkerContext` across all packages in a DAG (rejected: violates snapshot contract R1.4
+  dependency isolation between sibling packages).
+* **Consequences:** Preserves strict per-package transitive-dependency isolation while eliminating
+  redundant engine construction, temporary dependency extraction, duplicate index rebuilds, and
+  per-file timestamp updates. Uses only cross-platform Java 21 and HL7 Core 7.0.10 APIs.
+
 ## 9.3 Key trade-offs
 
 * **Engine fidelity vs. engine independence** — the HL7 engine supplies FHIR behavior, while
@@ -145,4 +166,5 @@ and guides. Separate ADR files are not required by this documentation approach.
 | Recorded on | Change | Status |
 |-------------|--------|--------|
 | 2026-10-16 | Established this chapter as the maintained register and assigned D01–D10 to the documented current choices. Added rationale and alternatives. | Implemented (observed). Historical approvals remain unknown. No new test verdict is asserted. |
+| 2026-12-11 | Added D11 for lightweight `SimpleWorkerContext` snapshot generation, in-memory `.tgz` dependency loading, generated-core context caching, and batch core validation template reuse. | Implemented (observed). |
 

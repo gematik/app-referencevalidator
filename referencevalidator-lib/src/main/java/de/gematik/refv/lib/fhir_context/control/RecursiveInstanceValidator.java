@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.hl7.fhir.instance.model.api.IPrimitiveType;
 import org.hl7.fhir.model.Base;
 import org.hl7.fhir.model.ValidationInformation.ValidationMode;
 import org.hl7.fhir.model.ValidationInformation.ValidationReason;
@@ -182,7 +183,7 @@ final class RecursiveInstanceValidator extends InstanceValidator {
       return definition;
     }
     var allowedProfiles =
-        type.getProfileList().stream().map(profile -> profile.getValue()).distinct().toList();
+        type.getProfileList().stream().map(IPrimitiveType::getValue).distinct().toList();
     var selectedProfiles =
         allowedProfiles.stream()
             .filter(allowed ->

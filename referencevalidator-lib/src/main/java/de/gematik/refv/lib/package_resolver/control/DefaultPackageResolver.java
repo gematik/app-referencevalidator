@@ -223,7 +223,7 @@ public final class DefaultPackageResolver implements PackageResolver {
     final String fhirAlias = fhirRelease.alias();
     return cachedResolved.computeIfAbsent(
         fhirAlias,
-        _ -> {
+        ignoredKey -> {
           final var packagesList = corePackageLoader.importCorePackagesFromRelease(fhirRelease);
           try {
             return resolveRequest(
@@ -239,7 +239,7 @@ public final class DefaultPackageResolver implements PackageResolver {
     Objects.requireNonNull(modulePath, "The module path cannot be null");
     cachedResolved.computeIfAbsent(
         modulePath.toString(),
-        _ -> {
+        ignoredKey -> {
           final var packagesList = corePackageLoader.importPackagesFromModule(modulePath);
           try {
             return resolveRequest(
@@ -376,7 +376,7 @@ public final class DefaultPackageResolver implements PackageResolver {
     for (var pkgEntry : packagesList) {
       try {
         Files.deleteIfExists(((LocalArchive) pkgEntry).path());
-      } catch (IOException _) {
+      } catch (IOException ignored) {
         log.debug("Failed to delete temporary file: {}", pkgEntry);
       }
     }

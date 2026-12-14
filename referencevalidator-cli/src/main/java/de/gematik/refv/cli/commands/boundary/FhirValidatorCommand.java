@@ -468,14 +468,17 @@ public class FhirValidatorCommand extends BaseCommand {
       try (var lease = batchContexts.acquire(packageSelection.packages());
           var context = lease.newIsolatedContext()) {
         final var validator = ValidatorFactory.withValidationContext(context);
+        logSelectedPackages(validationSource.path(), packageSelection);
         log.info("Starting the validation of {}", validationSource.path());
-        return validator.validate(
-            validationRequest,
-            withPackageGroupTransformations(
-                cliConfig
-                    .validationOptions()
-                    .withSelectedPackageGroup(packageSelection.packageGroup().orElse(null)),
-                packageSelection.messageTransformations()));
+        final var result =
+            validator.validate(
+                validationRequest,
+                withPackageGroupTransformations(
+                    cliConfig
+                        .validationOptions()
+                        .withSelectedPackageGroup(packageSelection.packageGroup().orElse(null)),
+                    packageSelection.messageTransformations()));
+        return new ValidationResult(result.messages(), packageSelection.packages());
       }
     } catch (UnsupportedFileTypeException e) {
       return new ValidationResult(
@@ -536,6 +539,7 @@ public class FhirValidatorCommand extends BaseCommand {
       try (var lease = batchContexts.acquire(packageSelection.packages());
           var context = lease.newIsolatedContext()) {
         final var validator = ValidatorFactory.withValidationContext(context);
+        logSelectedPackages(source.path(), packageSelection);
         log.info("Validating '{}'", source.path());
         final var result =
             validator.validate(
@@ -545,7 +549,9 @@ public class FhirValidatorCommand extends BaseCommand {
                         .validationOptions()
                         .withSelectedPackageGroup(packageSelection.packageGroup().orElse(null)),
                     packageSelection.messageTransformations()));
-        return Map.entry(source.path().toString(), result);
+        return Map.entry(
+            source.path().toString(),
+            new ValidationResult(result.messages(), packageSelection.packages()));
       }
     } catch (UnsupportedFileTypeException e) {
       return Map.entry(
@@ -761,6 +767,13 @@ public class FhirValidatorCommand extends BaseCommand {
             resourcePath);
       }
     }
+  }
+
+  private void logSelectedPackages(Path resourcePath, ResourcePackageSelection packageSelection) {
+    log.info(
+        "Using FHIR package versions {} to validate resource '{}'",
+        packageSelection.packages(),
+        resourcePath);
   }
 
   private static @NonNull List<SuppressionRule> getSuppressionRules(
