@@ -43,7 +43,12 @@ class ResultJournalTest {
   @Test
   void resumesPersistedResultsAfterReopening() throws IOException {
     var journalPath = ResultJournal.pathFor(tempDir.resolve("output.html"));
-    var result = ValidationResult.forMessage(IssueSeverity.ERROR, "ID-1", "Broken");
+    var result =
+        new ValidationResult(
+            List.of(
+                de.gematik.refv.lib.fhir_context.entity.ResultMessage.fromMessage(
+                    IssueSeverity.ERROR, "ID-1", "Broken")),
+            List.of("hl7.fhir.r4.core#4.0.1"));
 
     try (var journal = ResultJournal.open(journalPath)) {
       journal.append("a.xml", result);
@@ -54,6 +59,8 @@ class ResultJournalTest {
       assertThat(journal.resumedResults()).containsOnlyKeys("a.xml");
       assertThat(journal.resumedResults().get("a.xml").messages())
           .containsExactlyElementsOf(result.messages());
+      assertThat(journal.resumedResults().get("a.xml").packagesUsed())
+          .containsExactlyElementsOf(result.packagesUsed());
       assertThat(journal.coversAll(List.of("a.xml", "b.xml"))).isTrue();
       assertThat(journal.coversAll(List.of("a.xml", "c.xml"))).isFalse();
 

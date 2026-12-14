@@ -256,6 +256,13 @@ final class BatchValidationContextTemplateManager implements AutoCloseable {
       lock.unlock();
     }
     contexts.forEach(BatchValidationContextTemplateManager::closeContext);
+    if (templateFactory instanceof AutoCloseable closeableFactory) {
+      try {
+        closeableFactory.close();
+      } catch (Exception e) {
+        log.warn("Failed to close validation context template factory", e);
+      }
+    }
   }
 
   private void release(Entry entry) {

@@ -16,7 +16,7 @@ coordinates, version numbers, and resource files with values for your implementa
 
 You need:
 
-- JDK 25 or later and Maven 3.9 or later for the current Reference Validator version.
+- JDK 21 or later and Maven 3.9 or later for the current Reference Validator version.
 - A matching release of `validation-module-parent` and the Reference Validator CLI, available from
   your Maven repository or installed locally. The examples use this checkout's `3.0.0-SNAPSHOT`.
 - FHIR packages containing your profiles and dependencies, either as `.tgz` archives or registry

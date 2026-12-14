@@ -34,7 +34,8 @@ import org.jspecify.annotations.NonNull;
  * Defines the resolved package that has been retrieved and loaded.
  *
  * @param id the Package ID
- * @param packagePath the path to the package on the file system, as a directory
+ * @param packagePath the path to the package on the file system, as an extracted directory or a
+ *     {@code .tgz} archive
  * @param dependencies the list of dependencies
  */
 public record ResolvedPackage(
@@ -45,8 +46,26 @@ public record ResolvedPackage(
     Objects.requireNonNull(packagePath);
     dependencies = List.copyOf(Objects.requireNonNull(dependencies));
 
-    if (Files.notExists(packagePath) || !Files.isDirectory(packagePath)) {
-      throw new IllegalArgumentException("The provided path is not a valid directory");
+    boolean isDirectory = Files.isDirectory(packagePath);
+    boolean isArchive = isTgzArchive(packagePath);
+    if (!isDirectory && !isArchive) {
+      throw new IllegalArgumentException(
+          "The provided path is neither a valid directory nor a .tgz package archive");
     }
+  }
+
+  /**
+   * Returns whether this resolved package points to a compressed {@code .tgz} archive rather than
+   * an extracted directory.
+   */
+  public boolean isArchive() {
+    return isTgzArchive(packagePath);
+  }
+
+  private static boolean isTgzArchive(Path path) {
+    var fileName = path.getFileName();
+    return Files.isRegularFile(path)
+        && fileName != null
+        && fileName.toString().endsWith(LocalArchive.ARCHIVE_PACKAGE_EXTENSION);
   }
 }

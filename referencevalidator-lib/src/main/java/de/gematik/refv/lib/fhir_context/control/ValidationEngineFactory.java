@@ -41,7 +41,6 @@ import org.hl7.fhir.model.utilities.formats.FhirFormat;
 import org.hl7.fhir.services.validation.constants.BestPracticeWarningLevel;
 import org.hl7.fhir.services.validation.constants.ReferenceValidationPolicy;
 import org.hl7.fhir.utilities.FhirPublication;
-import org.hl7.fhir.utilities.logging.Slf4JLoggingService;
 import org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager;
 import org.hl7.fhir.utilities.settings.FhirSettings;
 import org.hl7.fhir.validation.ValidationEngine;
@@ -200,7 +199,7 @@ final class ValidationEngineFactory {
     // Perform Schema Validation
     validationEngine.setDoNative(true);
     validationEngine.getContext().setProgress(false);
-    validationEngine.getContext().setLogger(new Slf4JLoggingService(log));
+    validationEngine.getContext().setLogger(new ThreadSafeSlf4jLoggingService(log));
     // Configurable Parameters
     validationEngine.setDisplayWarnings(
         contextConfiguration
@@ -261,6 +260,7 @@ final class ValidationEngineFactory {
           new FilesystemPackageCacheManager.Builder()
               .withCacheFolder(contextConfiguration.packageLoading().cachePath().toString())
               .build();
+      packageManager.setMinimalMemory(true);
       validationEngine.setPcm(packageManager);
     } catch (Exception e) {
       throw new InitializationException(

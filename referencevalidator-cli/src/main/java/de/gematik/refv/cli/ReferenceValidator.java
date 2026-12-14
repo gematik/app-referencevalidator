@@ -44,14 +44,18 @@ import picocli.CommandLine;
         """,
     subcommands = {FhirValidatorCommand.class, SnapshotGeneratorCommand.class, ConfigCommand.class})
 public class ReferenceValidator implements Callable<Integer> {
-  static void main(String[] args) {
+  @CommandLine.Spec private CommandLine.Model.CommandSpec spec;
+
+  public static void main(String[] args) {
     int exitCode = new CommandLine(new ReferenceValidator()).execute(args);
     System.exit(exitCode);
   }
 
   @Override
   public Integer call() {
-    IO.print("Please specify a command. Use --help for more information.\n");
+    spec.commandLine()
+        .getOut()
+        .println("Please specify a command. Use --help for more information.");
     return 0;
   }
 }

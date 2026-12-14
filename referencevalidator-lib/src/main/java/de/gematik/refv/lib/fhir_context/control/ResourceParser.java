@@ -162,10 +162,10 @@ final class ResourceParser {
 
   static byte[] composeForRelease(Resource resource, FhirRelease release) throws IOException {
     return switch (release) {
-      case R4Version _ ->
+      case R4Version ignored ->
           new org.hl7.fhir.r4.formats.JsonParser()
               .composeBytes(VersionConvertorFactory_40_N.convertResource(resource));
-      case R5Version _ ->
+      case R5Version ignored ->
           new org.hl7.fhir.r5.formats.JsonParser()
               .composeBytes(VersionConvertorFactory_50_N.convertResource(resource));
     };
@@ -174,11 +174,11 @@ final class ResourceParser {
   static Resource parseAndConvert(byte[] content, FhirRelease version) {
 
     switch (version) {
-      case R4Version _ -> {
+      case R4Version ignored -> {
         return parseR4ResourceAsR5(content);
       }
 
-      case R5Version _ -> {
+      case R5Version ignored -> {
         return parseResourceR5(content);
       }
 

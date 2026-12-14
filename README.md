@@ -28,18 +28,18 @@
     <li><a href="#usage">Usage</a></li>
     <li><a href="#license">License</a></li>
     <li><a href="#additional-notes-and-disclaimer-from-gematik-gmbh">Additional notes and disclaimer from gematik GmbH</a></li>
-    <li><a href="#contributing-and-acknowledgements">Contributing and acknowledgements</a></li>
+    <li><a href="#acknowledgements">Acknowledgements</a></li>
     <li><a href="#contact">Contact</a></li>
   </ol>
 </details>
 
-For the German README, please follow this link: [README.de.md](README.de.md)
+For the German README, see [README.de.md](README.de.md).
 
 ## About
 
-The Reference Validator performs advanced validation of FHIR resources used by applications in Germany's Healthcare
-space, including the Telematikinfrastruktur (TI). It provides an authoritative assessment of data validity and can serve
-as a reference for other FHIR validators used in TI applications.
+The Reference Validator validates FHIR resources used by applications in Germany's healthcare sector, including the
+Telematikinfrastruktur (TI). It provides an authoritative assessment of data validity and serves as a reference for
+other FHIR validators used in TI applications.
 
 See [Use cases, requirements, architecture, and development process](docs/concept/concept.md) for more information.
 
@@ -83,15 +83,21 @@ See the [Release Notes file](ReleaseNotes.md) for information about changes.
 
 ### Validation modules
 
-Starting with Version 3.0, the Validation Modules `erp`, `eau` and the experimental `erpta7` aren't shipped together
-with the main validator CLI application. Only core definitions for FHIR R4 and R5 are included.
+Starting with version 3.0, the validation modules `erp`, `eau`, and the experimental `erpta7` are no longer shipped
+with the main CLI application. The CLI includes only the core definitions for FHIR R4 and R5.
 
-Modules have their own Repository and they can be loaded at runtime, by storing them on the filesystem and passing to
-the CLI as arguments the path to the folder containing the plugins and the desired module name of the desired plugin.
-It is not possible to load multiple plugins at the same time within a single execution of the application.
+Modules are maintained in separate repositories and can be loaded at runtime. Store a module JAR on the filesystem,
+then pass the CLI the plugin directory and the name of the module to load. The application can load only one module
+per execution.
 
-See the [Module User Guide](./docs/user-guide/module-user-guide.md) for more information about developing your own
-validation module.
+For instructions on developing a validation module, see the
+[Module User Guide](./docs/user-guide/module-user-guide.md).
+
+> [!WARNING]
+> The validation modules available
+> at [app-referencevalidator-plugins repository](https://github.com/gematik/app-referencevalidator-plugins/releases)
+> are not compatible with version 3.0 of the validator because of internal format changes and changes to the snapshot
+> generation process.
 
 | Validation Module  | Description                                  | Release                                                                                                                                                                                                                               |
 |--------------------|----------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -111,21 +117,15 @@ validation module.
 | isik6              | Informationssystem für Krankenhäuser Stufe 6 | [![Latest release](https://img.shields.io/github/v/release/gematik/app-referencevalidator-module-isik6?label=release&logo=github)](https://github.com/gematik/app-referencevalidator-module-isik6/releases)                           |
 | vsdm2              | VSDM 2                                       | [![Latest release](https://img.shields.io/github/v/release/gematik/app-referencevalidator-module-vsdm2?label=release&logo=github)](https://github.com/gematik/app-referencevalidator-module-vsdm2/releases)                           |
 
-> [!WARNING]
-> The Validation Modules available
-> at [app-referencevalidator-plugins repository](https://github.com/gematik/app-referencevalidator-plugins/releases)
-> aren't compatible with the
-> version 3.0 of the Validator, due to internal format changes and snapshot generation process.
-
 ## Getting started
 
 ### Prerequisites
 
 The Reference Validator is distributed as a Java library and a command-line application.
 
-The following tools are required for building this project:
+The following tools are required to build the project:
 
-* Java JDK 25 or later
+* Java JDK 21 or later
 * Apache Maven 3.9+
 
 ### Installation
@@ -162,7 +162,7 @@ Replace `${version.referencevalidator}` with the version to use.
 
 ### Command Line
 
-See the [Command-Line Documentation](./docs/user-guide/cli-user-guide.md) for usage instructions.
+For usage instructions, see the [Command-Line User Guide](./docs/user-guide/cli-user-guide.md).
 
 #### Using plugins with the command-line application
 
@@ -182,7 +182,7 @@ referencevalidator/
 
 ### Java library
 
-See the [Library Documentation](./docs/user-guide/library-user-guide.md) for usage instructions.
+For usage instructions, see the [Library User Guide](./docs/user-guide/library-user-guide.md).
 
 ## Contributing
 
@@ -225,9 +225,9 @@ Contributions, suggestions, bug reports, and feature requests are welcome. Submi
 through [GitHub Issues](https://github.com/gematik/app-referencevalidator/issues) or by email
 to [referenzvalidator@gematik.de](mailto:referenzvalidator@gematik.de).
 
-Parts of this project are based on
-the [ABDA E-prescription Reference Validator](https://github.com/DAV-ABDA/eRezept-Referenzvalidator/), copyright 2022
-Deutscher Apothekerverband (DAV), licensed under
+Parts of this project are based on the
+[ABDA E-prescription Reference Validator](https://github.com/DAV-ABDA/eRezept-Referenzvalidator/), copyright 2022
+Deutscher Apothekerverband (DAV), and are licensed under
 the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
 ## Contact

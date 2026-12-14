@@ -54,7 +54,7 @@ class BatchValidationContextTemplateManagerTest {
 
   private final ContextConfiguration configuration = ContextConfiguration.defaultConfiguration();
 
-  /// Requirement R6.1; Requirement R6.2
+  // Requirement R6.1; Requirement R6.2
   @Test
   void sameConfigurationAndOrderedPackageSetReuseTemplateButReturnDistinctContexts()
       throws Exception {
@@ -70,7 +70,7 @@ class BatchValidationContextTemplateManagerTest {
       final var secondContext = second.newIsolatedContext();
 
       assertNotSame(firstContext, secondContext);
-      try (var _ =
+      try (var ignored =
           verify(provider, times(1))
               .validationContext(configuration, List.of("core#1", "guide#2"))) {
         verify(template, times(2)).cloneContext(List.of());
@@ -113,7 +113,7 @@ class BatchValidationContextTemplateManagerTest {
     }
   }
 
-  /// Requirement R6.1
+  // Requirement R6.1
   @Test
   void concurrentRequestsForSameKeyInitializeOnlyOneTemplate() throws Exception {
     final var provider = mock(ContextProvider.class);
@@ -122,7 +122,7 @@ class BatchValidationContextTemplateManagerTest {
     final var allowInitialization = new CountDownLatch(1);
     final var initializationCount = new AtomicInteger();
     when(provider.validationContext(configuration, List.of("guide#2")))
-        .thenAnswer(_ -> {
+        .thenAnswer(ignored -> {
           initializationCount.incrementAndGet();
           initializationStarted.countDown();
           assertTrue(allowInitialization.await(5, TimeUnit.SECONDS));
@@ -165,7 +165,7 @@ class BatchValidationContextTemplateManagerTest {
     }
   }
 
-  /// Requirement R6.3
+  // Requirement R6.3
   @Test
   void waitsAtCapacityEvictsOnlyAfterLeaseReleaseAndClosesTemplates() throws Exception {
     final var provider = mock(ContextProvider.class);
@@ -328,15 +328,40 @@ class BatchValidationContextTemplateManagerTest {
     }
   }
 
+  @Test
+  void batchCoreFactoryReusesOneCoreTemplateAcrossPackageGroupsAndClosesItWithManager()
+      throws Exception {
+    final var provider = mock(ContextProvider.class);
+    final var coreTemplate = defaultContextTemplate();
+    final var firstGroupTemplate = defaultContextTemplate();
+    final var secondGroupTemplate = defaultContextTemplate();
+    when(provider.validationContext(configuration)).thenReturn(coreTemplate);
+    when(coreTemplate.cloneContext(anyCollection()))
+        .thenReturn(firstGroupTemplate, secondGroupTemplate);
+
+    final var factory = new BatchCoreValidationTemplateFactory(provider);
+    try (var manager = new BatchValidationContextTemplateManager(factory, 2);
+        var firstLease = manager.acquire(configuration, List.of());
+        var secondLease = manager.acquire(configuration, List.of())) {
+      assertNotSame(firstLease.newIsolatedContext(), secondLease.newIsolatedContext());
+      verify(provider, times(1)).validationContext(configuration);
+      verify(coreTemplate, times(1)).prepareForConcurrentCloning();
+    }
+
+    verify(coreTemplate, times(1)).close();
+  }
+
   private DefaultValidationContext defaultContextTemplate() {
     final var template = mock(DefaultValidationContext.class);
-    when(template.cloneContext(anyCollection())).thenAnswer(_ -> mock(ValidationContext.class));
+    when(template.cloneContext(anyCollection()))
+        .thenAnswer(ignored -> mock(ValidationContext.class));
     return template;
   }
 
   private ValidationContext contextTemplate() {
     final var template = mock(ValidationContext.class);
-    when(template.cloneContext(anyCollection())).thenAnswer(_ -> mock(ValidationContext.class));
+    when(template.cloneContext(anyCollection()))
+        .thenAnswer(ignored -> mock(ValidationContext.class));
     return template;
   }
 

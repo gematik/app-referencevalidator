@@ -55,9 +55,18 @@ public record DefaultBatchValidationContextProvider(
       int maximumTemplates) {
     this(
         configuration,
-        new BatchValidationContextTemplateManager(
+        createTemplateManager(
             Objects.requireNonNull(contextProvider, "The contextProvider must not be null"),
             maximumTemplates));
+  }
+
+  private static BatchValidationContextTemplateManager createTemplateManager(
+      ContextProvider contextProvider, int maximumTemplates) {
+    if (contextProvider.getClass() == DefaultContextProvider.class) {
+      return new BatchValidationContextTemplateManager(
+          new BatchCoreValidationTemplateFactory(contextProvider), maximumTemplates);
+    }
+    return new BatchValidationContextTemplateManager(contextProvider, maximumTemplates);
   }
 
   /** Acquires the package-set template until the returned lease is closed. */

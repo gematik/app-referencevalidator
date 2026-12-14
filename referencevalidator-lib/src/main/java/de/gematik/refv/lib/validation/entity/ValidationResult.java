@@ -37,14 +37,21 @@ import org.jspecify.annotations.NonNull;
  *
  * @param messages the collection (a set, a list) of {@link ResultMessage} containing relevant
  *     information/warnings/errors collected during the validation operation
+ * @param packagesUsed the FHIR package coordinates loaded for the validation operation
  */
-public record ValidationResult(@NonNull Collection<ResultMessage> messages)
+public record ValidationResult(
+    @NonNull Collection<ResultMessage> messages, @NonNull List<String> packagesUsed)
     implements ContextResult {
   public ValidationResult {
     Objects.requireNonNull(messages, "The collection of messages must not be null");
     if (messages.isEmpty()) {
       throw new IllegalStateException("No messages provided");
     }
+    packagesUsed = List.copyOf(Objects.requireNonNull(packagesUsed, "packagesUsed"));
+  }
+
+  public ValidationResult(@NonNull Collection<ResultMessage> messages) {
+    this(messages, List.of());
   }
 
   @Override

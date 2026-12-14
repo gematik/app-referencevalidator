@@ -2,11 +2,11 @@
 
 ## 1.1 Purpose
 
-The **gematik Referenzvalidator** checks FHIR resources for *technical processability*
+The **gematik Referenzvalidator** checks whether FHIR resources are *technically processable*
 ("technische Verarbeitbarkeit") within the German Telematikinfrastruktur (TI). When a validation
-module is selected, the validator can choose packages for a profile version from configured
-validity periods and the resource date. The internal Core Validator performs the FHIR conformance check.
-The final result can also reflect module-declared message transformations and suppression rules.
+module is selected, the validator chooses packages for a profile version based on configured
+validity periods and the resource date. The Core Validator performs the FHIR conformance check.
+Module-declared message transformations and suppression rules can also affect the final result.
 
 Validity-period selection is module-driven. A usable resource date selects an inclusive configured
 period. Without a date, selection uses the profile version's open-ended period, if available.
@@ -14,9 +14,9 @@ The validator's result depends on the engine version, package set, runtime polic
 rules. A valid result means that no ERROR or FATAL findings remain after those policies. It is not
 a guarantee of clinical correctness or complete terminology coverage.
 
-It is intended to act as an authoritative **reference / "referee" (Schiedsrichter)** for automated
-TI processes. The repository does not guarantee identical results to every separately configured
-Validator, because package selection and module rules affect the final result.
+The validator is intended to serve as an authoritative reference—a **"referee" (Schiedsrichter)**—
+for automated TI processes. The repository does not guarantee results identical to those of every
+separately configured validator; package selection and module rules affect the outcome.
 
 ## 1.2 Core features
 

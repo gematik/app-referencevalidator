@@ -392,15 +392,23 @@ class FhirContextRequirementsTest {
         clone.close();
         Assertions.assertFalse(Files.exists(cache));
       }
-      try (var source = provider.snapshotGenerationContext(configuration);
-          var clone = provider.clone(source)) {
-        var cache = ownedCache.get();
-        Assertions.assertNotNull(cache);
-        Assertions.assertTrue(Files.isDirectory(cache));
-        source.close();
-        Assertions.assertTrue(Files.isDirectory(cache));
-        clone.close();
-        Assertions.assertFalse(Files.exists(cache));
+      var snapshotOwnedCache = new AtomicReference<Path>();
+      try (var snapshotFactory =
+          mockStatic(SnapshotWorkerContextFactory.class, CALLS_REAL_METHODS)) {
+        snapshotFactory
+            .when(() -> SnapshotWorkerContextFactory.createCoreContext(configuration))
+            .thenAnswer(invocation ->
+                captureSnapshotCache(invocation.callRealMethod(), snapshotOwnedCache));
+        try (var source = provider.snapshotGenerationContext(configuration);
+            var clone = provider.clone(source)) {
+          var cache = snapshotOwnedCache.get();
+          Assertions.assertNotNull(cache);
+          Assertions.assertTrue(Files.isDirectory(cache));
+          source.close();
+          Assertions.assertTrue(Files.isDirectory(cache));
+          clone.close();
+          Assertions.assertFalse(Files.exists(cache));
+        }
       }
     }
   }
@@ -408,6 +416,13 @@ class FhirContextRequirementsTest {
   static ValidationEngineFactory.EngineSession captureCache(
       Object result, AtomicReference<Path> ownedCache) {
     var session = (ValidationEngineFactory.EngineSession) result;
+    ownedCache.set(session.managedTerminologyCachePath());
+    return session;
+  }
+
+  static SnapshotWorkerContextFactory.WorkerContextSession captureSnapshotCache(
+      Object result, AtomicReference<Path> ownedCache) {
+    var session = (SnapshotWorkerContextFactory.WorkerContextSession) result;
     ownedCache.set(session.managedTerminologyCachePath());
     return session;
   }
@@ -595,12 +610,12 @@ class FhirContextRequirementsTest {
     var packages = List.of("guide#1.0.0");
     when(provider.validationContext(configuration, packages)).thenReturn(template);
     try (var batch = BatchValidationContextProvider.defaultProvider(provider, configuration, 2)) {
-      try (var _ = batch.acquire(packages);
-          var _ = batch.acquire(packages)) {
+      try (var first = batch.acquire(packages);
+          var second = batch.acquire(packages)) {
         verify(provider, times(1)).validationContext(configuration, packages);
         verify(template, never()).close();
       }
-      try (var _ = batch.acquire(packages)) {
+      try (var ignored = batch.acquire(packages)) {
         verify(provider, times(1)).validationContext(configuration, packages);
         verify(template, never()).close();
       }
@@ -664,7 +679,7 @@ class FhirContextRequirementsTest {
     batch.close();
   }
 
-  /// Requirement R5.1
+  // Requirement R5.1
   @Test
   @DisplayName("R5.1")
   void r5_1_snapshotContextReportsConfiguredPackageCachePath() throws Exception {

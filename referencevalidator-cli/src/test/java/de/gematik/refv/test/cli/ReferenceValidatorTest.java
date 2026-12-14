@@ -25,6 +25,8 @@
 package de.gematik.refv.test.cli;
 
 import de.gematik.refv.cli.ReferenceValidator;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,8 +37,13 @@ class ReferenceValidatorTest {
   @DisplayName("Given no subcommand, when executing, then usage is printed and exit code is 0")
   @Test
   void expectNoSubcommandReturnsZero() {
-    final int exitCode = new CommandLine(new ReferenceValidator()).execute();
+    final var output = new StringWriter();
+    final var commandLine = new CommandLine(new ReferenceValidator());
+    commandLine.setOut(new PrintWriter(output));
+    final int exitCode = commandLine.execute();
     Assertions.assertEquals(0, exitCode);
+    Assertions.assertEquals(
+        "Please specify a command. Use --help for more information.", output.toString().trim());
   }
 
   @DisplayName("Given the help flag, when executing, then exit code is 0")

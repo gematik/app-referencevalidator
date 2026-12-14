@@ -134,7 +134,7 @@ final class PackageDependencyExtractor {
     final String packageVersion = packageValues[1];
     final File folder = cacheFolder.toFile();
     final File[] files =
-        folder.listFiles((_, name) -> name.matches(packageName + "#\\d+\\.\\d+\\.\\d+"));
+        folder.listFiles((unusedFile, name) -> name.matches(packageName + "#\\d+\\.\\d+\\.\\d+"));
 
     String highestVersionFilename = "";
     PackageId highestVersion = null;

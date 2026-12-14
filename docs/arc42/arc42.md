@@ -29,10 +29,9 @@ validating FHIR resources and generating FHIR snapshots for the German Telematik
 The default Maven reactor contains six modules: `bom`, `validation-module-parent`,
 `validation-module-api`, `referencevalidator-lib`, `referencevalidator-cli`, and `report-aggregate`.
 The JMH benchmarks are maintained in a separate `performance-benchmarks` repository and are not part
-of this reactor. The CLI coordinates bounded validation batches.
-Each resource receives its own validator and context clone from a batch-scoped package-set template.
-The library groups interfaces, domain types, and implementations in Boundary-Control-Entity (BCE)
-packages within one artifact.
+of this reactor. The CLI coordinates bounded validation batches, and each resource receives its own
+validator and context clone from a batch-scoped package-set template. The library groups interfaces,
+domain types, and implementations in Boundary-Control-Entity (BCE) packages within one artifact.
 
 Validation modules are separate deliverables, not reactor modules of this repository.
 `validation-module-api` supplies their manifest model and SPI. `validation-module-parent` supplies

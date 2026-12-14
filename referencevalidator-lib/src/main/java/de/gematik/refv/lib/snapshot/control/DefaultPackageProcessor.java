@@ -45,6 +45,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -73,9 +74,8 @@ import org.slf4j.LoggerFactory;
 final class DefaultPackageProcessor implements AutoCloseable {
   private static final Logger log = LoggerFactory.getLogger(DefaultPackageProcessor.class);
 
-  private static final String DEFAULT_CACHE_NAMESPACE = "snapshot-generation-v5";
+  private static final String DEFAULT_CACHE_NAMESPACE = "snapshot-generation-v6";
   private static final String SNAPSHOT_TEMP_PREFIX = "snapshot-gen-";
-  private static final String DEPENDENCIES_DIRECTORY = "deps";
   private static final int HASH_BUFFER_SIZE = 64 * 1024;
 
   private final SnapshotGenerationContext fhirContext;
@@ -266,7 +266,7 @@ final class DefaultPackageProcessor implements AutoCloseable {
     String key = PackageUtils.coordinateKey(coordinates);
     log.info("Processing package {}", coordinates);
 
-    String cacheKey = createArchiveCacheKey(workingPackage, dependencyClosure.values());
+    String cacheKey = createArchiveCacheKey(workingPackage, dependencyClosure.values(), session);
     Optional<Path> materializedArchive =
         archiveCache.materialize(
             cacheKey, outputDir, PackageUtils.expectedArchiveFileName(workingPackage));
@@ -275,14 +275,13 @@ final class DefaultPackageProcessor implements AutoCloseable {
       SnapshotGenerationResult cachedResult = cacheHitResult(coordinates, cachedPath);
       ProcessedPackage completed =
           completedPackage(workingPackage, cachedPath, cachedResult, dependencyClosure);
-      extractDependencies(List.of(completed.archivedPackage()), session);
       session.complete(key, completed);
       log.debug("Reused cached snapshot archive for {}", coordinates);
       return completed;
     }
 
     List<ResolvedPackage> snapshotDependencies =
-        extractDependencies(dependencyClosure.values(), session);
+        resolveDependencyArchives(dependencyClosure.values(), session);
     log.info(
         "Generating snapshots for {} using {} dependency packages",
         coordinates,
@@ -371,7 +370,9 @@ final class DefaultPackageProcessor implements AutoCloseable {
   }
 
   private String createArchiveCacheKey(
-      @NonNull LocalDirectory workingPackage, @NonNull Collection<ArchivedPackage> dependencies) {
+      @NonNull LocalDirectory workingPackage,
+      @NonNull Collection<ArchivedPackage> dependencies,
+      ProcessingSession session) {
     try {
       MessageDigest digest = newDigest();
       updateDigest(digest, cacheNamespace);
@@ -390,13 +391,38 @@ final class DefaultPackageProcessor implements AutoCloseable {
       for (ArchivedPackage dependency : orderedDependencies) {
         updateDigest(
             digest, PackageUtils.coordinateKey(dependency.descriptor().id().coordinates()));
-        hashFile(digest, dependency.archive());
+        final var archiveDigest = digestArchiveCached(dependency.archive(), session);
+        updateDigest(digest, archiveDigest.size());
+        digest.update(archiveDigest.sha256());
       }
       return HexFormat.of().formatHex(digest.digest());
     } catch (IOException e) {
       throw new SnapshotGenerationException(
           "Failed to calculate snapshot archive cache key for " + workingPackage.id().coordinates(),
           e);
+    }
+  }
+
+  private ArchiveDigest digestArchiveCached(Path archive, ProcessingSession session) {
+    return session.archiveDigests.computeIfAbsent(archive, DefaultPackageProcessor::digestArchive);
+  }
+
+  private static ArchiveDigest digestArchive(Path file) {
+    try {
+      long size = Files.size(file);
+      MessageDigest digest = newDigest();
+      try (InputStream input = Files.newInputStream(file)) {
+        byte[] buffer = new byte[HASH_BUFFER_SIZE];
+        int read;
+        while ((read = input.read(buffer)) >= 0) {
+          if (read > 0) {
+            digest.update(buffer, 0, read);
+          }
+        }
+      }
+      return new ArchiveDigest(size, digest.digest());
+    } catch (IOException e) {
+      throw new SnapshotGenerationException("Failed to hash file " + file, e);
     }
   }
 
@@ -469,7 +495,9 @@ final class DefaultPackageProcessor implements AutoCloseable {
             PackageUtils.safeArchiveRootName(
                 sourcePackage.id().name(), sourcePackage.id().version()));
     Files.createDirectories(copy);
-    FileUtils.copyDirectory(sourcePackage.path().toFile(), copy.toFile(), true);
+    // Do not preserve file timestamps on temporary staging copies; TAR metadata is normalized
+    // during archiving, and skipping timestamp writes avoids an extra open/utimes per file.
+    FileUtils.copyDirectory(sourcePackage.path().toFile(), copy.toFile(), false);
     return new LocalDirectory(sourcePackage.id(), copy);
   }
 
@@ -479,17 +507,10 @@ final class DefaultPackageProcessor implements AutoCloseable {
     }
   }
 
-  private List<ResolvedPackage> extractDependencies(
+  private List<ResolvedPackage> resolveDependencyArchives(
       @NonNull Collection<ArchivedPackage> dependencies, ProcessingSession session) {
     if (dependencies.isEmpty()) {
       return List.of();
-    }
-
-    Path root = PackageUtils.resolveContainedPath(session.workDirectory, DEPENDENCIES_DIRECTORY);
-    try {
-      Files.createDirectories(root);
-    } catch (IOException e) {
-      throw new SnapshotGenerationException("Failed to create dependency directory " + root, e);
     }
 
     List<ResolvedPackage> result = new ArrayList<>(dependencies.size());
@@ -500,20 +521,10 @@ final class DefaultPackageProcessor implements AutoCloseable {
         result.add(existing);
         continue;
       }
-      Path dependencyRoot =
-          PackageUtils.resolveContainedPath(root, PackageUtils.safeDirectoryName(coordinates));
-      try {
-        Files.createDirectories(dependencyRoot);
-        PackageArchiveUtils.decompress(dependency.archive().toString(), dependencyRoot.toFile());
-        var localPackage = new LocalDirectory(dependency.descriptor().id(), dependencyRoot);
-        packageDependencyExtractor.fromPackage(localPackage);
-        var materialized = new ResolvedPackage(localPackage.id(), dependencyRoot, List.of());
-        session.materializedDependencies.put(coordinates, materialized);
-        result.add(materialized);
-      } catch (Exception e) {
-        throw new SnapshotGenerationException(
-            "Failed to materialize dependency " + coordinates + " from " + dependency.archive(), e);
-      }
+      var archived =
+          new ResolvedPackage(dependency.descriptor().id(), dependency.archive(), List.of());
+      session.materializedDependencies.put(coordinates, archived);
+      result.add(archived);
     }
     return List.copyOf(result);
   }
@@ -650,6 +661,7 @@ final class DefaultPackageProcessor implements AutoCloseable {
     private final Map<String, SnapshotGenerationException> failures = new LinkedHashMap<>();
     private final Map<String, SnapshotGenerationResult> results = new LinkedHashMap<>();
     private final Map<String, LocalDirectory> resolvedDependencies = new LinkedHashMap<>();
+    private final Map<Path, ArchiveDigest> archiveDigests = new LinkedHashMap<>();
 
     private void complete(String key, ProcessedPackage pkg) {
       completedPackages.put(key, pkg);
@@ -667,6 +679,25 @@ final class DefaultPackageProcessor implements AutoCloseable {
       fhirContext.close();
     } catch (Exception e) {
       log.warn("Failed to close snapshot generation context", e);
+    }
+  }
+
+  record ArchiveDigest(long size, byte[] sha256) {
+    @Override
+    public boolean equals(Object other) {
+      return other instanceof ArchiveDigest(long otherSize, byte[] otherSha256)
+          && size == otherSize
+          && Arrays.equals(sha256, otherSha256);
+    }
+
+    @Override
+    public int hashCode() {
+      return 31 * Long.hashCode(size) + Arrays.hashCode(sha256);
+    }
+
+    @Override
+    public String toString() {
+      return "ArchiveDigest[size=" + size + ", sha256=" + Arrays.toString(sha256) + "]";
     }
   }
 

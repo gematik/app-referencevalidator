@@ -119,7 +119,7 @@ class SnapshotManifestDiagnosticsTest {
             List.of("requireExpansionBeforeValidation", "boolean")),
         scenario(
             "malformed manifest YAML",
-            _ -> "configSpecVersion: \"unterminated",
+            ignored -> "configSpecVersion: \"unterminated",
             List.of("quoted scalar", "line", "column")));
   }
 

@@ -70,7 +70,7 @@ A validator wrapping an existing context leaves that context open when closed.
 
 | Aspect  | Requirement                                                                                                                               |
 |---------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| Runtime | Java 25 JVM                                                                                                                               |
+| Runtime | Java 21 JVM                                                                                                                               |
 | Memory  | Size for the selected FHIR packages and input workload; no verified minimum heap is specified in the repository.                          |
 | Network | Needed only when remote package downloads or terminology access are enabled. Offline operation requires packages to be available locally. |
 | Disk    | Package cache, temporary snapshot/terminology data, and report output.                                                                    |

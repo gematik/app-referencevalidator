@@ -39,6 +39,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
+import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
 import org.hl7.fhir.model.ModelContext;
 import org.hl7.fhir.model.core.StructureDefinition;
 import org.hl7.fhir.model.core.VersionResolutionRules;
@@ -50,9 +53,12 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@Execution(ExecutionMode.SAME_THREAD)
 class ContextPackageLoaderTest {
   @TempDir Path temporaryDirectory;
 
@@ -61,21 +67,21 @@ class ContextPackageLoaderTest {
     var configuration = ContextConfiguration.defaultConfiguration();
     var original = profilePackage("original", "OriginalProfile");
     var generated = profilePackage("generated", "GeneratedProfile");
-    var templateEngine = emptyEngine();
-    var executionEngine = emptyEngine();
-    try (var factory = mockStatic(ValidationEngineFactory.class)) {
+    var templateContext = emptyWorkerContext();
+    var executionContext = emptyWorkerContext();
+    try (var factory = mockStatic(SnapshotWorkerContextFactory.class)) {
       factory
-          .when(() -> ValidationEngineFactory.createNewCoreEngine(configuration))
+          .when(() -> SnapshotWorkerContextFactory.createCoreContext(configuration))
           .thenReturn(
-              new ValidationEngineFactory.EngineSession(templateEngine, null),
-              new ValidationEngineFactory.EngineSession(executionEngine, null));
+              new SnapshotWorkerContextFactory.WorkerContextSession(templateContext, null, null),
+              new SnapshotWorkerContextFactory.WorkerContextSession(executionContext, null, null));
       try (var template =
               new DefaultSnapshotGenerationContext(
                   configuration, new PackageResolution(List.of(original)));
           var execution = template.cloneContext(List.of(generated))) {
         Assertions.assertNotSame(template, execution);
-        Assertions.assertEquals("GeneratedProfile", loadedProfile(executionEngine).getName());
-        Assertions.assertEquals("OriginalProfile", loadedProfile(templateEngine).getName());
+        Assertions.assertEquals("GeneratedProfile", loadedProfile(executionContext).getName());
+        Assertions.assertEquals("OriginalProfile", loadedProfile(templateContext).getName());
       }
     }
   }
@@ -96,7 +102,7 @@ class ContextPackageLoaderTest {
       Assertions.assertDoesNotThrow(
           () -> ContextPackageLoader.loadGeneratedPackagesInContext(engine, generatedPackages));
     }
-    Assertions.assertEquals("OriginalProfile", loadedProfile(engine).getName());
+    Assertions.assertEquals("OriginalProfile", loadedProfile(engine.getContext()).getName());
   }
 
   @Test
@@ -105,27 +111,68 @@ class ContextPackageLoaderTest {
     var coreId = PackageId.parse(configuration.fhirRelease().corePackageId());
     var original = corePackage("original-core", "OriginalProfile", coreId);
     var generated = corePackage("generated-core", "GeneratedProfile", coreId);
-    var templateEngine = emptyEngine();
-    var executionEngine = emptyEngine();
-    ContextPackageLoader.loadPackageInContext(executionEngine, generated);
+    var templateContext = emptyWorkerContext();
+    var executionContext = emptyWorkerContext();
+    ContextPackageLoader.loadPackageInContext(executionContext, generated, null, null);
 
-    try (var factory = mockStatic(ValidationEngineFactory.class)) {
+    try (var factory = mockStatic(SnapshotWorkerContextFactory.class)) {
       factory
-          .when(() -> ValidationEngineFactory.createNewCoreEngine(configuration))
-          .thenReturn(new ValidationEngineFactory.EngineSession(templateEngine, null));
+          .when(() -> SnapshotWorkerContextFactory.createCoreContext(configuration))
+          .thenReturn(
+              new SnapshotWorkerContextFactory.WorkerContextSession(templateContext, null, null));
       factory
           .when(() ->
-              ValidationEngineFactory.createNewCoreEngine(configuration, generated.packagePath()))
-          .thenReturn(new ValidationEngineFactory.EngineSession(executionEngine, null));
+              SnapshotWorkerContextFactory.createCoreContext(
+                  configuration, generated.packagePath()))
+          .thenReturn(
+              new SnapshotWorkerContextFactory.WorkerContextSession(executionContext, null, null));
       try (var template =
               new DefaultSnapshotGenerationContext(
                   configuration, new PackageResolution(List.of(original)));
           var execution = template.cloneContext(List.of(generated))) {
         Assertions.assertNotSame(template, execution);
-        Assertions.assertEquals("GeneratedProfile", loadedProfile(executionEngine).getName());
-        Assertions.assertEquals("OriginalProfile", loadedProfile(templateEngine).getName());
+        Assertions.assertEquals("GeneratedProfile", loadedProfile(executionContext).getName());
+        Assertions.assertEquals("OriginalProfile", loadedProfile(templateContext).getName());
         factory.verify(() ->
-            ValidationEngineFactory.createNewCoreEngine(configuration, generated.packagePath()));
+            SnapshotWorkerContextFactory.createCoreContext(configuration, generated.packagePath()));
+      }
+    }
+  }
+
+  @Test
+  void archivedGeneratedCoreIsBootstrappedOnceAndClonedForSubsequentPackages() throws Exception {
+    var configuration = ContextConfiguration.defaultConfiguration();
+    var coreId = PackageId.parse(configuration.fhirRelease().corePackageId());
+    var original = corePackage("original-core-arch", "OriginalProfile", coreId);
+    var generatedDir = corePackage("generated-core-arch", "GeneratedProfile", coreId);
+    var generatedArchivePath =
+        tarGzPackage(generatedDir.packagePath(), "hl7.fhir.r4.core-4.0.1.tgz");
+    var generatedArchive = new ResolvedPackage(coreId, generatedArchivePath, List.of());
+    var extra = profilePackage("extra-dep", "ExtraProfile", "extra.profile", "extra");
+    var templateContext = emptyWorkerContext();
+    var cachedCoreBase = emptyWorkerContext();
+    ContextPackageLoader.loadPackageInContext(cachedCoreBase, generatedArchive, null, null);
+
+    try (var factory = mockStatic(SnapshotWorkerContextFactory.class)) {
+      factory
+          .when(() -> SnapshotWorkerContextFactory.createCoreContext(configuration))
+          .thenReturn(
+              new SnapshotWorkerContextFactory.WorkerContextSession(templateContext, null, null));
+      factory
+          .when(() ->
+              SnapshotWorkerContextFactory.createCoreContext(configuration, generatedArchivePath))
+          .thenReturn(
+              new SnapshotWorkerContextFactory.WorkerContextSession(cachedCoreBase, null, null));
+      try (var template =
+              new DefaultSnapshotGenerationContext(
+                  configuration, new PackageResolution(List.of(original)));
+          var firstClone = template.cloneContext(List.of(generatedArchive));
+          var secondClone = template.cloneContext(List.of(generatedArchive, extra))) {
+        Assertions.assertNotSame(firstClone, secondClone);
+        factory.verify(
+            () ->
+                SnapshotWorkerContextFactory.createCoreContext(configuration, generatedArchivePath),
+            org.mockito.Mockito.times(1));
       }
     }
   }
@@ -213,42 +260,69 @@ class ContextPackageLoaderTest {
     return new ResolvedPackage(coreId, profile.packagePath(), List.of());
   }
 
+  private SimpleWorkerContext emptyWorkerContext() throws Exception {
+    return new SimpleWorkerContext.SimpleWorkerContextBuilder(ModelContext.fullCoreContext())
+        .fromNothing();
+  }
+
   private ValidationEngine emptyEngine() throws Exception {
     var engine = mock(ValidationEngine.class);
-    var context =
-        new SimpleWorkerContext.SimpleWorkerContextBuilder(ModelContext.fullCoreContext())
-            .fromNothing();
+    var context = emptyWorkerContext();
     when(engine.getContext()).thenReturn(context);
     return engine;
   }
 
-  private StructureDefinition loadedProfile(ValidationEngine engine) {
-    return engine
-        .getContext()
-        .fetchResource(
-            StructureDefinition.class,
-            "http://example.org/StructureDefinition/test|1.0.0",
-            VersionResolutionRules.defaultRule());
+  private StructureDefinition loadedProfile(SimpleWorkerContext context) {
+    return context.fetchResource(
+        StructureDefinition.class,
+        "http://example.org/StructureDefinition/test|1.0.0",
+        VersionResolutionRules.defaultRule());
+  }
+
+  private Path tarGzPackage(Path packageDir, String fileName) throws Exception {
+    var archive = temporaryDirectory.resolve(fileName);
+    try (var out = Files.newOutputStream(archive);
+        var gzip = new GzipCompressorOutputStream(out);
+        var tar = new TarArchiveOutputStream(gzip);
+        var paths = Files.walk(packageDir)) {
+      for (Path path : paths.filter(Files::isRegularFile).toList()) {
+        var rel = packageDir.relativize(path).toString().replace('\\', '/');
+        var bytes = Files.readAllBytes(path);
+        var entry = new TarArchiveEntry(rel);
+        entry.setSize(bytes.length);
+        tar.putArchiveEntry(entry);
+        tar.write(bytes);
+        tar.closeArchiveEntry();
+      }
+    }
+    return archive;
   }
 
   private ResolvedPackage profilePackage(String directory, String profileName) throws Exception {
+    return profilePackage(directory, profileName, "test.profile", "test");
+  }
+
+  private ResolvedPackage profilePackage(
+      String directory, String profileName, String packageName, String resourceId)
+      throws Exception {
     var root = Files.createDirectories(temporaryDirectory.resolve(directory).resolve("package"));
     Files.writeString(
         root.resolve("package.json"),
         """
-        {"name":"test.profile","version":"1.0.0","fhirVersions":["5.0.0"]}
-        """);
-    Files.writeString(
-        root.resolve("StructureDefinition-test.json"),
+        {"name":"%s","version":"1.0.0","fhirVersions":["5.0.0"]}
         """
-        {"resourceType":"StructureDefinition","id":"test",
-         "url":"http://example.org/StructureDefinition/test","version":"1.0.0",
+            .formatted(packageName));
+    Files.writeString(
+        root.resolve("StructureDefinition-" + resourceId + ".json"),
+        """
+        {"resourceType":"StructureDefinition","id":"%s",
+         "url":"http://example.org/StructureDefinition/%s","version":"1.0.0",
          "name":"%s","status":"active","kind":"resource","abstract":false,
          "type":"Patient","baseDefinition":"http://hl7.org/fhir/StructureDefinition/Patient",
          "derivation":"constraint"}
         """
-            .formatted(profileName));
-    return new ResolvedPackage(new PackageId("test.profile", "1.0.0"), root.getParent(), List.of());
+            .formatted(resourceId, resourceId, profileName));
+    return new ResolvedPackage(new PackageId(packageName, "1.0.0"), root.getParent(), List.of());
   }
 
   @DisplayName(

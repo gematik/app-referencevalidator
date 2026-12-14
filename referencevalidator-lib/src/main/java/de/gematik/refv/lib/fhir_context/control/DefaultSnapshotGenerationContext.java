@@ -40,79 +40,110 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.hl7.fhir.model.core.StructureDefinition;
 import org.hl7.fhir.standalone.context.ContextUtilities;
 import org.hl7.fhir.standalone.context.SimpleWorkerContext;
+import org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager;
 import org.hl7.fhir.utilities.npm.NpmPackage;
-import org.hl7.fhir.validation.ValidationEngine;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * This class is responsible for initializing the FHIR Context used for snapshot generation.
- * Internally it holds a {@link ValidationEngine} instance, which is the core of the HL7 Validation
- * Library. Non-conflicting clones reuse loaded dependencies. Package replacements rebuild the
- * execution context to avoid retaining resources from the original package contribution.
+ * Initializes and clones lightweight {@link SimpleWorkerContext} instances for FHIR snapshot
+ * generation.
+ *
+ * <p>Non-conflicting clones copy the context's resource index maps in memory without re-parsing
+ * dependencies. When a generated core package archive replaces the base core package, the
+ * bootstrapped core context is cached per archive fingerprint and cloned in memory for subsequent
+ * packages, preserving strict dependency isolation.
  */
 class DefaultSnapshotGenerationContext implements SnapshotGenerationContext {
   private static final Logger log = LoggerFactory.getLogger(DefaultSnapshotGenerationContext.class);
+  private static final int MAX_CACHED_CORE_CONTEXTS = 2;
+
   private final ContextConfiguration contextConfiguration;
-  private final ValidationEngine validationEngine;
+  private final SimpleWorkerContext workerContext;
+  private final FilesystemPackageCacheManager packageCacheManager;
   private final ManagedTemporaryDirectory terminologyCacheLease;
   private final List<ResolvedPackage> loadedPackages;
+  private final Map<ContextPackageLoader.ArchiveCacheKey, NpmPackage> archiveCache;
+  private final Map<CoreReplacementKey, CachedCoreContext> coreBaseCache;
+  private final boolean ownsCoreBaseCache;
 
   public DefaultSnapshotGenerationContext(@NonNull ContextConfiguration contextConfiguration)
       throws InitializationException {
-    this(contextConfiguration, List.of(), List.of());
+    this(contextConfiguration, List.of(), List.of(), new ConcurrentHashMap<>());
   }
 
   public DefaultSnapshotGenerationContext(
       @NonNull ContextConfiguration contextConfiguration, @NonNull PackageResolution packagesToLoad)
       throws InitializationException {
-    this(contextConfiguration, packagesToLoad.packages(), List.of());
+    this(contextConfiguration, packagesToLoad.packages(), List.of(), new ConcurrentHashMap<>());
   }
 
   private DefaultSnapshotGenerationContext(
       ContextConfiguration contextConfiguration,
       Collection<ResolvedPackage> inherited,
-      Collection<ResolvedPackage> generated) {
+      Collection<ResolvedPackage> generated,
+      Map<ContextPackageLoader.ArchiveCacheKey, NpmPackage> archiveCache) {
     this.contextConfiguration = contextConfiguration;
     this.loadedPackages = mergePackages(inherited, generated);
+    this.archiveCache = archiveCache;
+    this.coreBaseCache = new LinkedHashMap<>();
+    this.ownsCoreBaseCache = true;
+    SimpleWorkerContext createdContext = null;
+    FilesystemPackageCacheManager createdPackageManager = null;
+    ManagedTemporaryDirectory createdLease = null;
     try {
       var coreCoordinates = contextConfiguration.fhirRelease().corePackageId();
       var generatedCore =
           generated.stream()
               .filter(pkg -> pkg.id().coordinates().equals(coreCoordinates))
               .findFirst();
-      final var engineSession =
+      final var workerSession =
           generatedCore.isPresent()
-              ? ValidationEngineFactory.createNewCoreEngine(
+              ? SnapshotWorkerContextFactory.createCoreContext(
                   contextConfiguration, generatedCore.orElseThrow().packagePath())
-              : ValidationEngineFactory.createNewCoreEngine(contextConfiguration);
-      this.validationEngine = engineSession.engine();
-      this.terminologyCacheLease =
-          engineSession.managedTerminologyCachePath() == null
+              : SnapshotWorkerContextFactory.createCoreContext(contextConfiguration);
+      createdContext = workerSession.context();
+      createdPackageManager = workerSession.packageCacheManager();
+      createdLease =
+          workerSession.managedTerminologyCachePath() == null
               ? null
-              : ManagedTemporaryDirectory.owned(engineSession.managedTerminologyCachePath());
+              : ManagedTemporaryDirectory.owned(workerSession.managedTerminologyCachePath());
       var replacementIds = generated.stream().map(ResolvedPackage::id).toList();
       ContextPackageLoader.loadPackagesInContext(
-          this.validationEngine,
-          inherited.stream().filter(pkg -> !replacementIds.contains(pkg.id())).toList());
+          createdContext,
+          inherited.stream().filter(pkg -> !replacementIds.contains(pkg.id())).toList(),
+          createdPackageManager,
+          archiveCache);
       ContextPackageLoader.loadGeneratedPackagesInContext(
-          this.validationEngine,
+          createdContext,
           generated.stream()
               .filter(pkg -> !pkg.id().coordinates().equals(coreCoordinates))
-              .toList());
+              .toList(),
+          createdPackageManager,
+          archiveCache);
     } catch (Exception e) {
-      close();
+      if (createdLease != null) {
+        createdLease.close();
+      }
       throw new InitializationException(e.getLocalizedMessage(), e);
     }
+    this.workerContext = createdContext;
+    this.packageCacheManager = createdPackageManager;
+    this.terminologyCacheLease = createdLease;
   }
 
   /**
@@ -135,11 +166,12 @@ class DefaultSnapshotGenerationContext implements SnapshotGenerationContext {
       throws SnapshotGenerationException {
     NpmPackage npmPackage = null;
     try {
-      // Load package resources manually because dependency workspaces may be temporary.
+      // Load package manifest directly from directory without a redundant pre-generation index
+      // rebuild; resources are enumerated from package/ and indexes are rebuilt once after write.
       npmPackage = NpmPackage.fromFolder(packageSource.toString(), false);
-      rebuildPackageIndexes(npmPackage, packageSource);
       final var structureDefinitionsFromPackage =
-          ContextPackageLoader.extractAndLoadResourcesInContext(validationEngine, npmPackage);
+          ContextPackageLoader.extractAndLoadResourcesInContext(
+              workerContext, npmPackage, packageSource);
       if (structureDefinitionsFromPackage.isEmpty()) {
         final String message =
             String.format(
@@ -152,12 +184,12 @@ class DefaultSnapshotGenerationContext implements SnapshotGenerationContext {
                     IssueSeverity.WARNING, MessageId.NO_ERROR.getCode(), message)));
       }
 
-      // generate snapshots
-      generateSnapshots(validationEngine.getContext(), structureDefinitionsFromPackage.keySet());
-      // Retrieve the StructureDefinitions with Snapshot and write them to folder (overwrite
-      // existing)
+      // Generate missing snapshots and persist updated definitions back to disk.
+      final var newlyGenerated =
+          generateSnapshots(workerContext, structureDefinitionsFromPackage.keySet());
       storeStructureDefinitionSnapshots(
           structureDefinitionsFromPackage,
+          newlyGenerated,
           FhirRelease.ofVersion(
               Objects.requireNonNullElse(
                   npmPackage.fhirVersion(),
@@ -202,13 +234,101 @@ class DefaultSnapshotGenerationContext implements SnapshotGenerationContext {
   public @NonNull SnapshotGenerationContext cloneContext(
       @NonNull Collection<ResolvedPackage> resolvedPackages) {
     log.debug("Cloning an existing Context and loading custom dependencies");
-    if (resolvedPackages.stream()
-        .anyMatch(
-            pkg -> validationEngine.getContext().hasPackage(pkg.id().name(), pkg.id().version()))) {
-      return new DefaultSnapshotGenerationContext(
-          contextConfiguration, loadedPackages, resolvedPackages);
+    final var coreCoordinates = contextConfiguration.fhirRelease().corePackageId();
+    ResolvedPackage replacedCore = null;
+    boolean hasOtherReplacement = false;
+    final var additionalPackages = new ArrayList<ResolvedPackage>(resolvedPackages.size());
+    for (var pkg : resolvedPackages) {
+      if (pkg.id().coordinates().equals(coreCoordinates)
+          && workerContext.hasPackage(pkg.id().name(), pkg.id().version())) {
+        replacedCore = pkg;
+      } else if (workerContext.hasPackage(pkg.id().name(), pkg.id().version())) {
+        hasOtherReplacement = true;
+      } else {
+        additionalPackages.add(pkg);
+      }
     }
-    return new DefaultSnapshotGenerationContext(this, resolvedPackages);
+
+    if (replacedCore == null && !hasOtherReplacement) {
+      return new DefaultSnapshotGenerationContext(this, resolvedPackages);
+    }
+
+    if (replacedCore != null && !hasOtherReplacement && replacedCore.isArchive()) {
+      final var cachedBase = getOrCreateCachedCoreBase(replacedCore);
+      return new DefaultSnapshotGenerationContext(
+          cachedBase, contextConfiguration, additionalPackages, archiveCache);
+    }
+
+    return new DefaultSnapshotGenerationContext(
+        contextConfiguration, loadedPackages, resolvedPackages, archiveCache);
+  }
+
+  private CachedCoreContext getOrCreateCachedCoreBase(ResolvedPackage replacedCore) {
+    final var archivePath = replacedCore.packagePath().toAbsolutePath().normalize();
+    final CoreReplacementKey key;
+    try {
+      key =
+          new CoreReplacementKey(
+              replacedCore.id(), ContextPackageLoader.ArchiveCacheKey.of(archivePath));
+    } catch (IOException e) {
+      throw new InitializationException(
+          "Failed to inspect generated core package archive: " + archivePath, e);
+    }
+
+    synchronized (coreBaseCache) {
+      final var existing = coreBaseCache.get(key);
+      if (existing != null) {
+        if (log.isDebugEnabled()) {
+          log.debug("Reusing cached snapshot core context for {}", replacedCore.id().coordinates());
+        }
+        return existing;
+      }
+    }
+
+    final var created = buildCachedCoreBase(replacedCore);
+    CachedCoreContext evicted = null;
+    synchronized (coreBaseCache) {
+      final var existing = coreBaseCache.get(key);
+      if (existing != null) {
+        created.close();
+        return existing;
+      }
+      if (coreBaseCache.size() >= MAX_CACHED_CORE_CONTEXTS) {
+        var iterator = coreBaseCache.entrySet().iterator();
+        evicted = iterator.next().getValue();
+        iterator.remove();
+      }
+      coreBaseCache.put(key, created);
+    }
+    if (evicted != null) {
+      evicted.close();
+    }
+    return created;
+  }
+
+  private CachedCoreContext buildCachedCoreBase(ResolvedPackage replacedCore) {
+    ManagedTemporaryDirectory lease = null;
+    try {
+      final var session =
+          SnapshotWorkerContextFactory.createCoreContext(
+              contextConfiguration, replacedCore.packagePath());
+      lease =
+          session.managedTerminologyCachePath() == null
+              ? null
+              : ManagedTemporaryDirectory.owned(session.managedTerminologyCachePath());
+      final var inheritedWithoutCore =
+          loadedPackages.stream().filter(pkg -> !pkg.id().equals(replacedCore.id())).toList();
+      ContextPackageLoader.loadPackagesInContext(
+          session.context(), inheritedWithoutCore, session.packageCacheManager(), archiveCache);
+      final var basePackages = mergePackages(inheritedWithoutCore, List.of(replacedCore));
+      return new CachedCoreContext(
+          session.context(), session.packageCacheManager(), lease, basePackages);
+    } catch (Exception e) {
+      if (lease != null) {
+        lease.close();
+      }
+      throw new InitializationException(e.getLocalizedMessage(), e);
+    }
   }
 
   private static List<ResolvedPackage> mergePackages(
@@ -225,19 +345,22 @@ class DefaultSnapshotGenerationContext implements SnapshotGenerationContext {
 
   @Override
   public void close() {
+    if (ownsCoreBaseCache) {
+      final List<CachedCoreContext> toClose;
+      synchronized (coreBaseCache) {
+        toClose = List.copyOf(coreBaseCache.values());
+        coreBaseCache.clear();
+      }
+      toClose.forEach(CachedCoreContext::close);
+    }
     if (terminologyCacheLease != null) {
       terminologyCacheLease.close();
     }
   }
 
   /**
-   * Initializes internally a new FHIR context with the one of a previously initialized FHIR Context
-   * and additionally with the supplied {@link ResolvedPackage} content. Packages are not resolved
-   * recursively.
-   *
-   * @param other the source FHIR Context to use
-   * @param packages a list of {@link ResolvedPackage} to be imported
-   * @throws InitializationException in case of initialization errors
+   * Initializes internally a new FHIR context by cloning a previously initialized {@link
+   * SimpleWorkerContext} and loading the supplied {@link ResolvedPackage} dependencies.
    */
   private DefaultSnapshotGenerationContext(
       @NonNull DefaultSnapshotGenerationContext other,
@@ -245,39 +368,74 @@ class DefaultSnapshotGenerationContext implements SnapshotGenerationContext {
       throws InitializationException {
     Objects.requireNonNull(other, "A valid context must be supplied");
     Objects.requireNonNull(packages, "A list of packages must be supplied");
+    this.contextConfiguration = other.contextConfiguration;
     this.loadedPackages = mergePackages(other.loadedPackages, packages);
+    this.packageCacheManager = other.packageCacheManager;
+    this.archiveCache = other.archiveCache;
+    this.coreBaseCache = other.coreBaseCache;
+    this.ownsCoreBaseCache = false;
+    ManagedTemporaryDirectory retainedLease = null;
     try {
-      this.contextConfiguration = other.contextConfiguration;
-      this.validationEngine = new ValidationEngine(other.validationEngine);
-      this.terminologyCacheLease =
+      this.workerContext = new SimpleWorkerContext(other.workerContext);
+      retainedLease =
           other.terminologyCacheLease == null ? null : other.terminologyCacheLease.retain();
       log.trace(
-          "Source Snapshot Generation Context: {}",
-          System.identityHashCode(other.validationEngine));
-      log.trace(
-          "New Snapshot Generation Context: {}", System.identityHashCode(this.validationEngine));
-      ContextPackageLoader.loadPackagesInContext(this.validationEngine, packages);
+          "Source Snapshot Generation Context: {}", System.identityHashCode(other.workerContext));
+      log.trace("New Snapshot Generation Context: {}", System.identityHashCode(this.workerContext));
+      ContextPackageLoader.loadPackagesInContext(
+          this.workerContext, packages, this.packageCacheManager, this.archiveCache);
     } catch (Exception e) {
-      close();
+      if (retainedLease != null) {
+        retainedLease.close();
+      }
       throw new InitializationException(
           "Failed to create a new custom Snapshot Generation Context: " + e.getLocalizedMessage(),
           e);
     }
+    this.terminologyCacheLease = retainedLease;
+  }
+
+  private DefaultSnapshotGenerationContext(
+      CachedCoreContext cachedBase,
+      ContextConfiguration contextConfiguration,
+      Collection<ResolvedPackage> additionalPackages,
+      Map<ContextPackageLoader.ArchiveCacheKey, NpmPackage> archiveCache) {
+    this.contextConfiguration = contextConfiguration;
+    this.loadedPackages = mergePackages(cachedBase.loadedPackages(), additionalPackages);
+    this.packageCacheManager = cachedBase.packageCacheManager();
+    this.archiveCache = archiveCache;
+    this.coreBaseCache = Map.of();
+    this.ownsCoreBaseCache = false;
+    ManagedTemporaryDirectory retainedLease = null;
+    try {
+      this.workerContext = new SimpleWorkerContext(cachedBase.workerContext());
+      retainedLease =
+          cachedBase.terminologyCacheLease() == null
+              ? null
+              : cachedBase.terminologyCacheLease().retain();
+      ContextPackageLoader.loadPackagesInContext(
+          this.workerContext, additionalPackages, this.packageCacheManager, this.archiveCache);
+    } catch (Exception e) {
+      if (retainedLease != null) {
+        retainedLease.close();
+      }
+      throw new InitializationException(
+          "Failed to create a new custom Snapshot Generation Context: " + e.getLocalizedMessage(),
+          e);
+    }
+    this.terminologyCacheLease = retainedLease;
   }
 
   /**
    * Generates Snapshots for the given collection of {@link StructureDefinition}, using the given
-   * context. Internally, after the generation of snapshots, these are cached in context for direct
-   * usage.
-   *
-   * @param structureDefinitions the collection of StructureDefinitions that need to be processed
-   * @throws SnapshotGenerationException in case of relevant errors during the snapshot generation.
+   * context. Returns the set of definitions for which a new snapshot was generated.
    */
-  private void generateSnapshots(
+  private Set<StructureDefinition> generateSnapshots(
       @NonNull SimpleWorkerContext workerContext,
       Collection<StructureDefinition> structureDefinitions)
       throws SnapshotGenerationException {
     final var contextUtilities = new ContextUtilities(workerContext);
+    final Set<StructureDefinition> generated = Collections.newSetFromMap(new IdentityHashMap<>());
 
     try {
       for (var sdFromPackage : structureDefinitions) {
@@ -286,19 +444,23 @@ class DefaultSnapshotGenerationContext implements SnapshotGenerationContext {
             sdFromPackage.getUrl(),
             sdFromPackage.getVersion(),
             System.identityHashCode(sdFromPackage));
-        generateSnapshotIfNeeded(contextUtilities, workerContext, sdFromPackage);
+        if (generateSnapshotIfNeeded(contextUtilities, workerContext, sdFromPackage)) {
+          generated.add(sdFromPackage);
+        }
       }
+      return generated;
     } catch (Exception e) {
       throw new SnapshotGenerationException(e.getLocalizedMessage(), e);
     }
   }
 
-  private void generateSnapshotIfNeeded(
+  private boolean generateSnapshotIfNeeded(
       ContextUtilities contextUtilities,
       SimpleWorkerContext workerContext,
       StructureDefinition structureDefinition) {
     boolean hasSnapshot =
         structureDefinition.hasSnapshot() && structureDefinition.getSnapshot().hasElement();
+    boolean generated = false;
     if (structureDefinition.hasBaseDefinition() && !hasSnapshot) {
       log.debug(
           "Generating snapshot for {}|{} object={}",
@@ -306,12 +468,23 @@ class DefaultSnapshotGenerationContext implements SnapshotGenerationContext {
           structureDefinition.getVersion(),
           System.identityHashCode(structureDefinition));
       contextUtilities.generateSnapshot(structureDefinition);
+      generated = true;
     }
     workerContext.cacheResource(structureDefinition);
+    return generated;
   }
 
   void storeStructureDefinitionSnapshots(
       Map<StructureDefinition, Path> structureDefinitionsFromPackage, FhirRelease release)
+      throws IOException {
+    storeStructureDefinitionSnapshots(
+        structureDefinitionsFromPackage, structureDefinitionsFromPackage.keySet(), release);
+  }
+
+  private void storeStructureDefinitionSnapshots(
+      Map<StructureDefinition, Path> structureDefinitionsFromPackage,
+      Set<StructureDefinition> definitionsToWrite,
+      FhirRelease release)
       throws IOException {
     for (var entry : structureDefinitionsFromPackage.entrySet()) {
       var sd = entry.getKey();
@@ -322,10 +495,27 @@ class DefaultSnapshotGenerationContext implements SnapshotGenerationContext {
         log.warn("StructureDefinition '{}' does not contain a snapshot", sd.getName());
       }
 
-      Files.write(
-          entry.getValue(),
-          ResourceParser.composeForRelease(sd, release),
-          StandardOpenOption.TRUNCATE_EXISTING);
+      if (definitionsToWrite.contains(sd)) {
+        Files.write(
+            entry.getValue(),
+            ResourceParser.composeForRelease(sd, release),
+            StandardOpenOption.TRUNCATE_EXISTING);
+      }
+    }
+  }
+
+  private record CoreReplacementKey(
+      PackageId id, ContextPackageLoader.ArchiveCacheKey archiveKey) {}
+
+  private record CachedCoreContext(
+      SimpleWorkerContext workerContext,
+      FilesystemPackageCacheManager packageCacheManager,
+      ManagedTemporaryDirectory terminologyCacheLease,
+      List<ResolvedPackage> loadedPackages) {
+    void close() {
+      if (terminologyCacheLease != null) {
+        terminologyCacheLease.close();
+      }
     }
   }
 }

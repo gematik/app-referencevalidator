@@ -99,7 +99,7 @@ public interface PackageResolver {
    */
   @NonNull PackageResolution resolvePath(@NonNull Path inputPath) throws PackageLoadFailedException;
 
-  /// Imports only explicit sources, leaving dependency traversal to the caller.
+  // Imports only explicit sources, leaving dependency traversal to the caller.
   @NonNull PackageResolution resolveSources(@NonNull Path inputPath)
       throws PackageLoadFailedException;
 

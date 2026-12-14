@@ -62,7 +62,7 @@ class PackageResolverRequirementsTest {
 
   @TempDir Path temporaryDirectory;
 
-  /// Requirement `R1.1` Requirement `R1.2` Requirement `R1.3`
+  // Requirement `R1.1` Requirement `R1.2` Requirement `R1.3`
   @ParameterizedTest(name = "{0}")
   @MethodSource("requestCases")
   void requestResolutionFollowsTransitivityAndDownloadPolicy(
@@ -106,7 +106,7 @@ class PackageResolverRequirementsTest {
     }
   }
 
-  /// Requirement `R2.1`
+  // Requirement `R2.1`
   @Test
   @DisplayName("R2.1 resolve-list resolves every supplied local archive")
   void resolveListReturnsEachSuppliedPackage() {
@@ -120,7 +120,7 @@ class PackageResolverRequirementsTest {
     Assertions.assertEquals(List.of(CORE_COORDINATES, "de.basisprofil.r4#1.5.2"), coordinates);
   }
 
-  /// Requirement `R3.1` Requirement `R3.2` Requirement `R3.3` Requirement `R3.4`
+  // Requirement `R3.1` Requirement `R3.2` Requirement `R3.3` Requirement `R3.4`
   @ParameterizedTest(name = "{0}")
   @MethodSource("pathCases")
   void pathResolutionRecognizesPackageSourceForms(
@@ -144,7 +144,7 @@ class PackageResolverRequirementsTest {
     Assertions.assertTrue(coordinates.size() >= minimumResultSize);
   }
 
-  /// Requirement `R4.1` Requirement `R4.2`
+  // Requirement `R4.1` Requirement `R4.2`
   @ParameterizedTest(name = "{0}")
   @MethodSource("matchingPackageCases")
   void matchingPackageReturnsOnePackage(String requirementLabel, String coordinate) {
@@ -171,7 +171,7 @@ class PackageResolverRequirementsTest {
         () -> resolver.getMatchingPackage("minimal.example#1.0.1"));
   }
 
-  /// Requirement `R5.1`
+  // Requirement `R5.1`
   @Test
   @DisplayName("R5.1 core packages are available for the requested FHIR release")
   void loadCoreReturnsPackagesForR4AndR5() {
@@ -190,7 +190,7 @@ class PackageResolverRequirementsTest {
             .allMatch(id -> r5Packages.find(id).isPresent()));
   }
 
-  /// Requirement `R6.1`
+  // Requirement `R6.1`
   @Test
   @DisplayName("R6.1 load-module-packages makes embedded module packages available offline")
   void loadModulePackagesMakesEmbeddedPackagesAvailable() {
@@ -203,7 +203,7 @@ class PackageResolverRequirementsTest {
         resolver.getMatchingPackage("de.gematik.isik#5.1.3").id());
   }
 
-  /// Requirement `R7.1`
+  // Requirement `R7.1`
   @Test
   @DisplayName("R7.1 cache-path reports the configured package cache")
   void cachePathIsTheConfiguredPath() {

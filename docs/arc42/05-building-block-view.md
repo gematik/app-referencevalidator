@@ -43,15 +43,23 @@ support and API artifacts from this project.
 
 * `ContextProvider` / `DefaultContextProvider` — creates validation and snapshot contexts and opens
   a batch context provider through the boundary contract.
-* `DefaultBatchValidationContextProvider` and `BatchValidationContextTemplateManager` — keep a bounded,
-  batch-local, access-ordered cache of package-set templates. Leases protect templates while in use
-  and create distinct validation-context clones; templates are never used for validation.
-  `ValidationPackageSetKey` includes the full context configuration and ordered normalized package
-  coordinates. This is a project-owned context-template cache, not a Caffeine cache.
+* `DefaultBatchValidationContextProvider`, `BatchValidationContextTemplateManager`, and
+  `BatchCoreValidationTemplateFactory` — keep a bounded, batch-local, access-ordered cache of
+  package-set templates backed by a batch-scoped core `ValidationContext` template per
+  `ContextConfiguration`. Each package-group template clones the shared core template and loads
+  only its delta packages instead of rebuilding a core engine per group. Leases protect templates
+  while in use and create distinct validation-context clones; templates are never used for
+  validation. `ValidationPackageSetKey` includes the full context configuration and ordered
+  normalized package coordinates. This is a project-owned context-template cache, not a Caffeine
+  cache.
 * `DefaultValidationContext` and `DefaultSnapshotGenerationContext` — own HL7 engine interactions;
-  validation converts `OperationOutcome` data to the engine-independent result model.
-* `ValidationEngineFactory` — configures the HL7 engine from `ContextConfiguration`
-  (display behavior, terminology server, validation policies, cache paths).
+  validation uses `ValidationEngine` and converts `OperationOutcome` data to the engine-independent
+  result model (using O(1) canonical-URL lookups via `fetchResourceVersions`), while snapshot
+  generation uses `SimpleWorkerContext` directly via `SnapshotWorkerContextFactory` with in-memory
+  `.tgz` archive loading and cached generated-core context cloning.
+* `ValidationEngineFactory` and `SnapshotWorkerContextFactory` — configure the HL7 validation engine
+  and lightweight snapshot `SimpleWorkerContext` from `ContextConfiguration` (display behavior,
+  terminology server, validation policies, cache paths, and a thread-safe SLF4J logging adapter).
 * `ValidationPolicyConfiguration` — carries engine policies plus an optional immutable
   `ModuleProfilePolicy`; it does not carry the validation module or its index.
 * `PackageResolver` / `DefaultPackageResolver` — resolves remote coordinates, local `.tgz` archives,

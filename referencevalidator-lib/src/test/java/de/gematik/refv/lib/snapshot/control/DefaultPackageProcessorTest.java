@@ -82,6 +82,20 @@ class DefaultPackageProcessorTest {
     processors.forEach(DefaultPackageProcessor::close);
   }
 
+  @Test
+  void archiveDigestUsesArrayContentsForValueSemantics() {
+    var digest = new DefaultPackageProcessor.ArchiveDigest(42, new byte[] {1, -2, 3});
+    var equalDigest = new DefaultPackageProcessor.ArchiveDigest(42, new byte[] {1, -2, 3});
+
+    Assertions.assertEquals(digest, equalDigest);
+    Assertions.assertEquals(digest.hashCode(), equalDigest.hashCode());
+    Assertions.assertNotEquals(
+        digest, new DefaultPackageProcessor.ArchiveDigest(43, new byte[] {1, -2, 3}));
+    Assertions.assertNotEquals(
+        digest, new DefaultPackageProcessor.ArchiveDigest(42, new byte[] {1, -2, 4}));
+    Assertions.assertEquals("ArchiveDigest[size=42, sha256=[1, -2, 3]]", digest.toString());
+  }
+
   @DisplayName("Given a null FHIR context, when created, then a NullPointerException is thrown")
   @Test
   void expectNullContextThrows() {
@@ -713,10 +727,13 @@ class DefaultPackageProcessorTest {
           Assertions.assertFalse(ids.contains("unrelated#1.0.0"));
           for (var dependency : contextPackages) {
             dependencyPaths.add(dependency.packagePath());
+            Assertions.assertTrue(dependency.isArchive());
             if (dependency.id().name().equals("shared")) {
+              var inspectDir = Files.createTempDirectory(tempDir, "inspect-shared-");
+              PackageArchiveUtils.decompress(
+                  dependency.packagePath().toString(), inspectDir.toFile());
               Assertions.assertEquals(
-                  "generated",
-                  Files.readString(dependency.packagePath().resolve("package/marker.txt")));
+                  "generated", Files.readString(inspectDir.resolve("package/marker.txt")));
             }
           }
           if (coordinates.equals("root#1.0.0")) {
@@ -740,7 +757,7 @@ class DefaultPackageProcessorTest {
       Assertions.assertTrue(generated.indexOf("shared#1.0.0") < generated.indexOf("right#1.0.0"));
       Assertions.assertTrue(generated.indexOf("left#1.0.0") < generated.indexOf("root#1.0.0"));
       Assertions.assertTrue(generated.indexOf("right#1.0.0") < generated.indexOf("root#1.0.0"));
-      Assertions.assertTrue(dependencyPaths.stream().noneMatch(Files::exists));
+      Assertions.assertTrue(dependencyPaths.stream().allMatch(Files::isRegularFile));
       var cached = processor.process(root.path(), setup.outputDirectory(), null, List.of());
       Assertions.assertFalse(
           cached.messages().stream()

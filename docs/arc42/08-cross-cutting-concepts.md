@@ -2,10 +2,10 @@
 
 ## 8.1 Immutability and domain modeling
 
-Many request, configuration, result, and manifest value types are **Java records** with shallow
-immutability and value-based equality. Collection fields are defensively copied where specified (`List.copyOf` /
-`Map.copyOf`). Runtime contexts, validators, engines, and caches remain mutable and
-are not made thread-safe merely by the use of records.
+Many request, configuration, result, and manifest value types are **Java records**. They provide
+shallow immutability and value-based equality. Collection fields are defensively copied where
+specified (`List.copyOf` / `Map.copyOf`). Runtime contexts, validators, engines, and caches remain
+mutable; using records does not make them thread-safe.
 
 `ModuleProfilePolicy` is an immutable projection of profile-family bases, supported versions,
 defaults, validity timelines, and unknown-profile behavior from a module manifest.
@@ -91,10 +91,19 @@ instances. Regex patterns and engine message text are upgrade-sensitive.
 
 ## 8.5 Caching
 
-* `DefaultPackageResolver` keeps resolved package results in an in-memory map for its own instance.
-  `DefaultPackageProcessor` uses a file-backed `SnapshotArchiveCache` for successful generated
-  archives. Validation has a separate, batch-scoped bounded context-template cache. It is not backed
-  by Caffeine and is discarded when the batch closes.
+* `DefaultPackageResolver` keeps resolved package results in an instance-local in-memory map. It
+  also configures HL7's `FilesystemPackageCacheManager` in minimal-memory mode to avoid redundant
+  index rebuilds during archive installation.
+* `DefaultPackageProcessor` uses a file-backed `SnapshotArchiveCache`, with O(1) expiry-checked
+  lookups and retention pruning on publish. It also memoizes dependency archive SHA-256 digests
+  within each processing session.
+* `DefaultSnapshotGenerationContext` caches loaded dependency `.tgz` `NpmPackage` instances and
+  bootstrapped generated-core `SimpleWorkerContext` bases. This bounded cache is keyed by archive
+  metadata, allowing downstream packages to clone the context in memory instead of rebuilding it
+  from disk.
+* Validation uses a separate, batch-scoped bounded context-template cache, backed by a shared core
+  `ValidationContext` template for each `ContextConfiguration`. The cache is not backed by Caffeine
+  and is discarded when the batch closes.
 * Validation package downloads use `~/.fhir/packages` by default. Snapshot downloads use the
   persistent `~/.fhir/snapshot-packages` cache, including its generated-archive cache. Both are
   configurable and operator-managed.

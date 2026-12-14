@@ -1,12 +1,16 @@
 # Reference Validator Library
 
-This guide shows common ways to use the Reference Validator Library: validate resources with FHIR Core or additional implementation-guide packages, load a validation module, configure validation behavior, and generate package snapshots.
+This guide covers common uses of the Reference Validator Library: validating resources against FHIR Core or additional
+implementation-guide packages, loading a validation module, configuring validation behavior, and generating package
+snapshots.
 
-The library API is in the `de.gematik.refv.lib` packages. Validation modules are distributed separately from the core library; obtain compatible module JARs from the [plugin repository](https://github.com/gematik/app-referencevalidator-plugins).
+The library API is provided by the `de.gematik.refv.lib` packages. Validation modules are distributed separately from
+the core library. Obtain compatible module JARs from the
+[plugin repository](https://github.com/gematik/app-referencevalidator-plugins).
 
 ## Prerequisites and dependency
 
-Use JDK 25 or later. Add the library to a Maven project:
+Use JDK 21 or later. Add the library to a Maven project:
 
 ```xml
 <dependency>

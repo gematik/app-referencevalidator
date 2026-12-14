@@ -71,7 +71,6 @@ final class SnapshotArchiveCache {
     synchronized (CACHE_LOCK) {
       Path candidate = cachePath(cacheKey);
       try {
-        prune(Instant.now(), null);
         if (!Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)
             || Files.size(candidate) == 0) {
           return Optional.empty();
@@ -137,7 +136,7 @@ final class SnapshotArchiveCache {
               target,
               StandardCopyOption.ATOMIC_MOVE,
               StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException _) {
+        } catch (AtomicMoveNotSupportedException ignored) {
           Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
         }
       } finally {

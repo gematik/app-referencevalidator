@@ -25,11 +25,16 @@
 package de.gematik.refv.lib.fhir_context.entity;
 
 import java.util.Collection;
+import java.util.List;
 import org.jspecify.annotations.NonNull;
 
 /** Defines how the Results should be displayed. */
 public interface ContextResult {
   @NonNull Collection<ResultMessage> messages();
+
+  default @NonNull List<String> packagesUsed() {
+    return List.of();
+  }
 
   default @NonNull String asString() {
     final StringBuilder builder = new StringBuilder();

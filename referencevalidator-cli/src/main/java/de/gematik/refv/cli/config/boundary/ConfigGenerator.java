@@ -76,7 +76,7 @@ public final class ConfigGenerator {
       if (Files.exists(outputPath)) {
         Files.deleteIfExists(outputPath);
       }
-    } catch (IOException _) {
+    } catch (IOException ignored) {
       throw new ConfigurationException("Failed to delete existing configuration at " + outputPath);
     }
     try (OutputStream outputStream = Files.newOutputStream(outputPath)) {

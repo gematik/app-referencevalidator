@@ -1,6 +1,7 @@
 # 6. Runtime View
 
-This section shows the dynamic behavior for the two main operations: **Validation** and **Snapshot Generation**.
+This section describes the runtime behavior of the two main operations: **Validation** and
+**Snapshot Generation**.
 
 ## 6.1 Validation — single resource
 
@@ -77,9 +78,9 @@ sequenceDiagram
 * One batch-scoped provider is shared by the single-input and multi-input paths. It owns a capped,
   access-ordered package-set template cache; active leases protect templates from eviction. A
   template is only a clone source and is never used to validate a resource.
-* Every resource owns a distinct context clone and validator, closes the context, then releases its
-  lease. Closing the batch provider occurs after single validation completes or after all concurrent
-  tasks finish.
+* The CLI creates a distinct context clone and validator for each resource. After validation, it
+  closes the context and releases the lease. The batch provider is closed after single-resource
+  validation completes or after all concurrent tasks finish.
 * `DefaultValidationContext` converts the HL7 `OperationOutcome` into `ValidationResult`.
 * The validator applies suppression, severity transformations, ignored-terminology handling, and
   severity filtering before the CLI derives the verdict. An informational no-error message is
@@ -118,12 +119,13 @@ flowchart TB
     REP --> OUT["overall valid/invalid + HTML or JSON report"]
 ```
 
-**Thread-safety and bounds:** the CLI retains one `Callable` per collected path but submits only a
-sliding window of at most `--parallel-threads` tasks (default 5, valid range 1–32) to a virtual-thread
-executor. Each task uses its own context clone and `ValidatorFactory.withValidationContext(...)`;
-package-set template initialization is reused only within that invocation and while retained by the
-capped cache. Per-resource failures are converted to that resource's validation result, and report
-generation follows completion of the batch.
+**Thread safety and bounds:** The CLI retains one `Callable` per collected path, but submits only a
+sliding window of at most `--parallel-threads` tasks (default 5, valid range 1–32) to a
+virtual-thread executor. Each task uses its own context clone and
+`ValidatorFactory.withValidationContext(...)`. Package-set template initialization is reused only
+within that invocation and while the capped cache retains the template. Per-resource failures are
+converted to that resource's validation result. The CLI generates the report after the batch
+finishes.
 
 Input collection defaults to 1,000 files, 50 MiB per file, 500 MiB combined, and directory depth 32.
 Hard ceilings are 10,000 files, 100 MiB per file, 1 GiB combined, and depth 64. Resource contents are
@@ -186,16 +188,22 @@ sequenceDiagram
   processor generates dependencies before dependents and provides their transitive archived snapshots
   to downstream packages. Each concrete coordinate is generated and archived at most once per request.
   Cache hits reuse a materialized archive, but do not preserve the original generation diagnostics.
-* **Package-group isolation:** in module mode, package groups remain distinct and the CLI creates a
-  fresh `SnapshotGenerator` and one multi-root request for each selected manifest package group.
-* **Generated-package precedence:** when generated dependencies collide with packages already loaded
-  in a snapshot template, rebuild the execution context without those original package contributions.
-  A generated package matching the configured FHIR core initializes the new engine directly from its
-  extracted directory, using HL7's local-file package selector. It is not compared against a separately
-  loaded default core. Other unavoidable built-in packages cannot be unloaded safely: identical
-  incoming resources may be reused, but conflicting content causes an explicit initialization failure.
-  Package resources are loaded with their declared release's converter, and generated definitions are
-  serialized back to that release before archiving.
+* **Package-group isolation:** in module mode, package groups remain distinct: the CLI creates one
+  `SnapshotGenerator` for the invocation and executes one isolated multi-root request per selected
+  manifest package group, allowing groups to reuse the initialized context template and archive
+  caches without leaking dependencies across groups.
+* **Generated-package precedence & lightweight cloning:** `DefaultSnapshotGenerationContext` runs
+  directly on HL7's `SimpleWorkerContext` (via `SnapshotWorkerContextFactory`) rather than a full
+  `ValidationEngine`, and receives completed transitive dependencies directly as `.tgz` archives
+  streamed into memory (`NpmPackage.fromPackage(...)`) instead of re-extracting them to disk. When
+  a generated `.tgz` archive replaces the configured FHIR core package, `DefaultSnapshotGenerationContext`
+  bootstraps a core `SimpleWorkerContext` directly from that archive once per archive fingerprint
+  and clones it in memory (`new SimpleWorkerContext(base)`) for subsequent packages in the graph,
+  loading only each package's non-core transitive dependencies. Non-core package replacements
+  rebuild the execution context without retaining the original package's resources; unavoidable
+  built-ins are verified for deep equality and fail initialization on conflict. Package resources
+  are read directly from `package/`, only newly generated StructureDefinitions are serialized back
+  to their declared release, and `.index.json` is rebuilt once before archiving.
 * **Streaming and archive safety:** `PackageArchiveUtils` sorts entry paths, normalizes TAR metadata,
   rejects unsafe archive entries, and enforces extraction limits when its `decompress` path is used
   (100,000 entries, 512 MiB per entry, 2 GiB total). Its compression path writes to a temporary file

@@ -72,6 +72,9 @@ class FhirValidatorCommandIT {
     Assertions.assertEquals(0, exitCode);
     Assertions.assertTrue(Files.exists(reportOutputJson), "Expected the JSON report to be written");
     Assertions.assertTrue(Files.size(reportOutputJson) > 0);
+    Assertions.assertTrue(
+        Files.readString(reportOutputJson).contains("hl7.fhir.r4.core#4.0.1"),
+        "Expected the report to identify the FHIR core package version used");
   }
 
   @DisplayName(

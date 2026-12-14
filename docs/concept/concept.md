@@ -12,33 +12,52 @@ Die bestehenden Anforderungsnummern bleiben zur Nachverfolgbarkeit erhalten. Es 
 * **Aktuellem technischem Verhalten:** Eigenschaften des oben genannten Entwicklungsstands mit den in Architektur und Anleitungen beschriebenen Grenzen.
 * **Historischen E-Rezept-Regeln:** Die bisherigen Tabellen zur Validierungskonfiguration und Ergebnisinterpretation bleiben als fachlicher Bestand erhalten. HAPI-spezifisches Verhalten und Ausnahmen sind keine unverändert übernommenen Standardregeln der Version 3.0.
 
-Wesentliche Änderungen sind Java 25, der Wechsel von HAPI zum HL7 Core Validator, unabhängig ausgelieferte Modul-JARs, Snapshot-Generierung sowie begrenzte Eingaben und parallele Validierung. Frühere Aussagen über ausschließlich flüchtige Datenverarbeitung, ausnahmslos netzwerkfreien Betrieb, 512 MB Mindestheap oder einmaliges Laden aller Pakete für die gesamte Prozesslaufzeit gelten nicht mehr.
+Wesentliche Änderungen sind Java 21, der Wechsel von HAPI zum HL7 Core Validator, unabhängig ausgelieferte Modul-JARs, Snapshot-Generierung sowie begrenzte Eingaben und parallele Validierung. Frühere Aussagen über ausschließlich flüchtige Datenverarbeitung, ausnahmslos netzwerkfreien Betrieb, 512 MB Mindestheap oder einmaliges Laden aller Pakete für die gesamte Prozesslaufzeit gelten nicht mehr.
 
 Einführung und Zielsetzung
 ==========================
-Im Kontext der Einführung des elektronischen Rezepts (E-Rezept) kristallisiert sich heraus, dass die Interoperabilität von beteiligten Informationssystemen und formale Korrektheit von übertragenen Daten über die gesamte Prozesskette hinweg unabdingbar ist. Die sich hieraus ergebende Validität erstreckt sich über das E-Rezept hinaus auch auf weitere Anwendungen innerhalb der Telematikinfrastruktur (z.B. eAU). Es ist bereits heute absehbar, dass aktuelle bzw. künftige Projekte innerhalb der Telematikinfrastruktur valide Datensätze benötigen. Leider gestaltet sich die Erstellung und Überprüfung von validen Datensätzen auf FHIR-Basis heute schwierig, weil:
+Mit der Einführung des elektronischen Rezepts (E-Rezept) wurde deutlich, wie wichtig interoperable Informationssysteme
+und formal korrekte Daten über die gesamte Prozesskette hinweg sind. Dieser Bedarf reicht über das E-Rezept hinaus und
+betrifft auch weitere Anwendungen der Telematikinfrastruktur (TI), etwa die elektronische Arbeitsunfähigkeit (eAU).
+Heutige und künftige TI-Projekte benötigen valide FHIR-Datensätze. Deren Erstellung und Prüfung ist jedoch aus mehreren
+Gründen schwierig:
 
-*   FHIR-Profile nicht immer vollständig die zugrundeliegenden Informationsmodelle abbilden
-*   FHIR-Profile Konstrukte verwenden, die von Validierungswerkzeugen unterschiedlich interpretiert werden
-*   Die Tiefe der sinnvollen Überprüfung (FHIR-Profile referenzieren (rekursiv) weitere Profile, ValueSets, Kataloge etc.) ist für die beteiligten Systeme nicht einheitlich festgelegt
-*   Die Abweichungen von Profilen, die von Validierungswerkzeugen als Warnungen festgestellt werden, aktuell unzureichend und nicht einheitlich bei der Validitätsentscheidung berücksichtigt werden.
-*   FHIR-Profilversionen mit der Zeit ablaufen und durch neue im Sinne der Anwendung gültigen Versionen ersetzt werden.
+* FHIR-Profile bilden die zugrunde liegenden Informationsmodelle nicht immer vollständig ab.
+* Validierungswerkzeuge interpretieren bestimmte Konstrukte in FHIR-Profilen unterschiedlich.
+* Die erforderliche Prüftiefe ist nicht einheitlich festgelegt. FHIR-Profile können weitere Profile, ValueSets und
+  Kataloge referenzieren.
+* Bei der Validitätsentscheidung werden Abweichungen, die Werkzeuge als Warnungen melden, bisher nicht einheitlich
+  berücksichtigt.
+* FHIR-Profilversionen laufen mit der Zeit aus und werden durch neue, für die jeweilige Anwendung gültige Versionen
+  ersetzt.
 
-Aufgrund dessen besteht Bedarf für die TI-Anwendungen die Validierungsregeln über die Systeme hinweg festzuschreiben und eine Prüfinstanz in Form eines Referenzvalidators bereitzustellen, die diese Regeln auch als Referenz umsetzt.
+Deshalb müssen TI-Anwendungen ihre Validierungsregeln systemübergreifend festlegen und mit einem Referenzvalidator
+eine gemeinsame Prüfinstanz bereitstellen.
 
 Begriffsdefinition
 ==================
 
-Der **gematik** **Referenzvalidator** ist ein Softwarewerkzeug, das die im Rahmen von TI-Anwendung verarbeiteten FHIR-Ressourcen auf ihre "technische Verarbeitbarkeit" hin überprüft. Der Begriff der "technischen Verarbeitbarkeit" kann sich je nach TI-Anwendung unterscheiden, mindestens liegen aber folgende Voraussetzungen zugrunde:
+Der **gematik Referenzvalidator** ist ein Softwarewerkzeug, das FHIR-Ressourcen auf ihre „technische Verarbeitbarkeit“
+im Kontext einer TI-Anwendung prüft. Die genaue Bedeutung dieses Begriffs kann je nach Anwendung variieren. Mindestens
+gelten jedoch folgende Voraussetzungen:
 
-*   Die FHIR-Ressourcen sind konform zu den referenzierten Profilen bzw. Profilversionen
-*   Die referenzierten Profile bzw. Profilversionen sind gemäß den für die TI-Anwendung festgelegten Zeiträumen zum Erstellungszeitpunkt der Ressource gültig. Eine neuere Veröffentlichung macht eine ältere Version nicht automatisch ungültig.
+* Die FHIR-Ressourcen entsprechen den referenzierten Profilen beziehungsweise Profilversionen.
+* Die referenzierten Profile beziehungsweise Profilversionen sind zum Erstellungszeitpunkt der Ressource innerhalb der
+  für die TI-Anwendung festgelegten Zeiträume gültig. Eine neuere Veröffentlichung macht eine ältere Version nicht
+  automatisch ungültig.
 
-**Prüfmodule** bzw. **Validierungsmodule** kapseln anwendungsspezifische Profile, Profilversionen, Paketgruppen, Gültigkeitszeiträume und Ergebnisregeln. Ab Version 3.0 sind sie getrennt veröffentlichte JAR-Dateien, keine eingebauten Bestandteile der CLI. Ohne Modul können FHIR-Core-Ressourcen geprüft werden; Bibliotheksnutzer können eigene FHIR-Pakete bereitstellen. Unterstützt werden JSON und XML sowie die FHIR-Releases R4 (Standard) und R5.
+**Prüfmodule** beziehungsweise **Validierungsmodule** bündeln anwendungsspezifische Profile, Profilversionen,
+Paketgruppen, Gültigkeitszeiträume und Ergebnisregeln. Seit Version 3.0 werden sie als separate JAR-Dateien
+veröffentlicht und sind nicht Bestandteil der CLI. Ohne Modul lassen sich FHIR-Core-Ressourcen prüfen;
+Bibliotheksnutzer können eigene FHIR-Pakete bereitstellen. Unterstützt werden JSON und XML sowie die FHIR-Releases R4
+(Standard) und R5.
 
-Ein technisches Ergebnis ist **Valid**, wenn nach Anwendung der konfigurierten Meldungsregeln und Filter keine ERROR- oder FATAL-Meldungen verbleiben. Dies belegt weder klinische Richtigkeit noch vollständige Terminologieprüfung. Die fachlich geforderte Gültigkeitsprüfung setzt ein geeignetes Modul, die richtigen Pakete und passende Laufzeitrichtlinien voraus; fehlende Datumsangaben können einen Rückfall auf eine Paketgruppe ohne Enddatum auslösen.
+Ein technisches Ergebnis gilt als **Valid**, wenn nach Anwendung der konfigurierten Meldungsregeln und Filter keine
+ERROR- oder FATAL-Meldungen verbleiben. Das belegt weder die klinische Richtigkeit noch eine vollständige
+Terminologieprüfung. Die fachlich geforderte Gültigkeitsprüfung setzt ein geeignetes Modul, die richtigen Pakete und
+passende Laufzeitrichtlinien voraus. Fehlt ein Datum, kann die Auswahl auf eine Paketgruppe ohne Enddatum zurückfallen.
 
-Nutzungsszenarien E-Rezept-Prüfmodul
+Nutzungsszenarien für das E-Rezept-Prüfmodul
 ====================================
 
 Entwicklungsunterstützung
@@ -49,12 +68,19 @@ Ein Primärsystemhersteller möchte während der Implementierung des E-Rezept-Mo
 Schiedsrichter-Szenario
 -----------------------
 
-Ein empfangendes System A weist einen E-Rezept-Datensatz aufgrund der fehlenden Konformität zu gültigen FHIR-Profilen ab. Das sendende System B nimmt bei der Problemanalyse den Referenzvalidator um festzustellen, ob die gesendete Ressource tatsächlich invalide ist. Der Datensatz wird als Datei über die Kommandozeile an den Referenzvalidator zur Prüfung übergeben. Je nach dem "Urteil" des Referenzvalidators, wird entweder die Implementierung eines im Prozess beteiligten Systems korrigiert um zukünftig valide Datensätze zu erzeugen, oder die Abweisung des Datensatzes angefochten.
+Ein empfangendes System A weist einen E-Rezept-Datensatz zurück, weil er nicht den gültigen FHIR-Profilen entspricht.
+Das sendende System B verwendet den Referenzvalidator bei der Problemanalyse, um zu prüfen, ob die übermittelte
+Ressource tatsächlich invalide ist. Dazu wird der Datensatz als Datei über die Kommandozeile validiert. Je nach
+Ergebnis wird entweder die Implementierung eines beteiligten Systems korrigiert, damit es künftig valide Datensätze
+erzeugt, oder die Abweisung des Datensatzes angefochten.
 
 Bestätigungsverfahren der gematik
 ---------------------------------
 
-Im Rahmen der Bestätigungsverfahren der gematik können sich die Primärsysteme einer Reihe von Tests unterziehen, die die grundsätzliche Kompatibilität ihrer Umsetzung zur Spezifikation einer TI-Anwendung für Client-Systeme überprüfen. Der Referenzvalidator wird in die Bestätigungsplattform integriert, um alle eingehenden FHIR-Ressourcen auf ihre technische Validität im Sinne der jeweiligen TI-Anwendung zu überprüfen. Mit diesen Überprüfungen wird sichergestellt, dass die Primärsysteme zumindest im Rahmen der Bestätigungstests im Stande waren technisch valide Datensätze zu erzeugen.
+Im Rahmen der Bestätigungsverfahren der gematik durchlaufen Primärsysteme Tests, die ihre grundsätzliche
+Spezifikationskonformität für eine TI-Anwendung prüfen. Die Bestätigungsplattform integriert den Referenzvalidator,
+um eingehende FHIR-Ressourcen auf ihre technische Validität im Kontext der jeweiligen Anwendung zu prüfen. So lässt
+sich feststellen, ob Primärsysteme im Rahmen der Tests technisch valide Datensätze erzeugen konnten.
 
 Echtzeitvalidierung von FHIR-Datensätzen
 ----------------------------------------------------------------
@@ -62,20 +88,29 @@ Echtzeitvalidierung von FHIR-Datensätzen
 Ein Apothekenrechenzentrum muss wissen, ob ein E-Rezept den technischen Verarbeitungsanforderungen entspricht, um über Annahme, Abweisung oder Korrektur zur Weiterverarbeitung zu entscheiden. Es integriert den Referenzvalidator als Java-Bibliothek oder als externen CLI-Prozess. Die Bibliothek nimmt JSON-/XML-Inhalte oder Dateipfade entgegen und liefert strukturierte Ergebnisse bzw. kategorisierte Fehler. Die CLI verwendet Ressourcendateien, Konfiguration, Prozess-Exitcode und Berichte; eine allgemeine Streaming-Schnittstelle über die Standardeingabe wird hier nicht zugesichert. Die einbettende Anwendung verantwortet Parallelisierung und Ressourcenfreigabe ihrer Bibliotheksaufrufe.
 
 > **Warning**
-> Der Betrieb des Referenzvalidators in bestehenden Anwendungen oder Anwendungslandschaften obliegt der Verantwortung der Nutzer. Die gematik trifft angemessene Maßnahmen, um die Sicherheit und Performance des Referenzvalidators zu gewährleisten. Sie übernimmt aber keine Verantwortung für etwaige Schäden, die durch die Integration des Referenzvalidators in Produktionssysteme entstehen (siehe auch Haftungsausschuss der [Apache 2.0-Lizenz](https://www.apache.org/licenses/LICENSE-2.0). Insbesondere müssen die Sicherheitsaspekte des Gesamtsystems unter Einbeziehung der technischen und organisatorischen Rahmenbedingungen der jeweiligen Betriebsumgebung durch die Nutzer selbst bewertet werden. Des Weiteren hängen die Performance-Eigenschaften des Validators stark von der jeweiligen Betriebsumgebung ab.
+> Der Betrieb des Referenzvalidators in Anwendungen und Systemlandschaften liegt in der Verantwortung der Nutzer. Die
+> gematik trifft angemessene Maßnahmen, um Sicherheit und Performance des Referenzvalidators zu unterstützen,
+> übernimmt jedoch keine Verantwortung für Schäden, die durch seine Integration in Produktionssysteme entstehen (siehe
+> Haftungsbeschränkung der [Apache-2.0-Lizenz](https://www.apache.org/licenses/LICENSE-2.0)). Nutzer müssen die
+> Sicherheit des Gesamtsystems anhand der technischen und organisatorischen Rahmenbedingungen ihrer Betriebsumgebung
+> bewerten. Auch die Performance hängt wesentlich von dieser Umgebung ab.
 
-Weitere Nutzungsszenarien 
+Weitere Nutzungsszenarien
 ====================================
 
 Weiterentwicklung der Profile
 -----------------------------
 
-Eine standardisierende Organisation entwickelt ihre FHIR-basierte Spezifikation einschließlich Profildefinitionen kontinuierlich weiter. Sie erstellt unabhängige Validierungsmodule auf Basis des [Modul-Templates](https://github.com/gematik/app-referencevalidator-module-template). Der Modulbau erzeugt Paket-Snapshots, berücksichtigt bei Bedarf dokumentierte Patches und prüft positive Beispielinstanzen gegen das gebaute JAR. Abwärtskompatibilität wird mit repräsentativen älteren und aktuellen Instanzen anhand festgehaltener Validator-/Modulkombinationen überprüft.
+Eine standardisierende Organisation entwickelt ihre FHIR-Spezifikation und Profildefinitionen kontinuierlich weiter.
+Auf Grundlage des [Modul-Templates](https://github.com/gematik/app-referencevalidator-module-template) erstellt sie
+unabhängige Validierungsmodule. Der Modulbau erzeugt Paket-Snapshots, wendet bei Bedarf dokumentierte Patches an und
+prüft positive Beispielinstanzen gegen das erstellte JAR. Die Abwärtskompatibilität wird anhand repräsentativer älterer
+und aktueller Instanzen sowie festgehaltener Validator-/Modulkombinationen überprüft.
 
 > **Warning**
 > Die im bisherigen [Plugin-Repository](https://github.com/gematik/app-referencevalidator-plugins/releases) verfügbaren Module sind laut README wegen Formatänderungen und des neuen Snapshot-Prozesses nicht mit Version 3.0 kompatibel. Ein Modul muss für die eingesetzte Validatorversion bereitgestellt und getestet werden; gleicher Name oder ladbares Manifest allein belegen keine Kompatibilität.
 
-E-Rezept: Nutzung- und Stakeholderanforderungen an den Referenzvalidator
+E-Rezept: Nutzungs- und Stakeholderanforderungen an den Referenzvalidator
 ========================================================================
 
 Die folgenden Anforderungen beschreiben den fachlichen Bedarf. Die Vorgabe, rückwirkend die höchste Patch-Version von Abhängigkeiten einzusetzen, ist keine automatische Laufzeitfunktion: Freigegebene Module müssen die vorgesehenen Versionen in ihren Paketgruppen festlegen. Für reproduzierbare Entscheidungen sind die tatsächlich geprüften Artefakte aufzubewahren.
@@ -164,7 +199,7 @@ Die folgenden Anforderungen beschreiben den fachlichen Bedarf. Die Vorgabe, rüc
         <td class="confluenceTd" colspan="1">
             <div class="content-wrapper"><p>3.1.1 Der Referenzvalidator muss als Open Source bereitgestellt werden.
                 </p>
-                <p>3.1.2. Der Referenzvalidator muss als Java 25-Bibliothek und als Konsolenanwendung bereitgestellt
+                <p>3.1.2. Der Referenzvalidator muss als Java 21-Bibliothek und als Konsolenanwendung bereitgestellt
                     werden, damit die Integration in andere Anwendungen möglich wird.</p> 
                 <p>3.1.3. Der Referenzvalidator kann als Startparameter einen regulären Ausdruck übergeben bekommen, um die in den Instanzen referenzierten Profile dagegen prüfen zu können. Damit soll im Kontext der Verarbeitung von TA7-Dateien die Möglichkeit geschaffen werden, die extrahierten base64-Daten auf ihren "Typ" zu prüfen (Verordnung, Quittung, Abgabedaten etc.)</p>
             </div>
@@ -183,7 +218,7 @@ Die mit <b>*</b> gekennzeichnete Anforderung 1.3.3 (externer Referenzzeitpunkt) 
 | 1.3.4 | Core-Validierung ohne Modul benötigt kein modulunterstütztes Profil. Sie ist vom profilabhängigen Modul-Auswahlverfahren zu unterscheiden. |
 | 1.3.5 | JSON und XML werden unterstützt; „standardmäßig nur XML“ beschreibt nicht das aktuelle Verhalten. |
 | 1.3.6 | Das Abschalten der Zeitraumprüfung erzwingt keine Paketgruppe für ein Datum außerhalb aller Zeiträume. |
-| 3.1.2 | Java 25 ersetzt die frühere Basis Java 11. |
+| 3.1.2 | Java 21 ersetzt die frühere Basis Java 11. |
 | 3.1.3 | Der Profil-RegEx wirkt bei Modul-Paketauswahl auf das extrahierte Profil vor einem Profil-Override, nicht als allgemeiner Ergebnisfilter. |
 
 > **Warning**
@@ -429,7 +464,7 @@ E-Rezept: Anforderungen an den Entwicklungsprozess
     </tbody>
 </table>
 
-Weitere Nutzung- und Stakeholderanforderungen an den Referenzvalidator
+Weitere Nutzungs- und Stakeholderanforderungen an den Referenzvalidator
 ========================================================================
 
 <table class="wrapped confluenceTable" style="letter-spacing: 0.0px;">
@@ -534,12 +569,15 @@ Architekturskizze
 Technische Grundlage und Bausteine
 ---------------------------------
 
-Der **HL7 Core Validator** übernimmt Konformitätsprüfungen und Snapshot-Operationen. Die BOM legt `org.hl7.fhir.validation` im beschriebenen Stand auf **7.0.1** fest. Version 3.0 ersetzt damit die bisherige HAPI-Validierungsengine. Verbleibende HAPI-bezogene Modellhilfen oder Abhängigkeiten sind keine zweite Engine. Die Laufzeit benötigt **Java 25**; für den Bau wird Maven 3.9 oder neuer verwendet.
+Der **HL7 Core Validator** übernimmt die Konformitätsprüfungen und Snapshot-Operationen. Die BOM legt
+`org.hl7.fhir.validation` im beschriebenen Stand auf **7.0.1** fest. Mit Version 3.0 wird die bisherige
+HAPI-Validierungsengine ersetzt. Verbleibende HAPI-bezogene Modellhilfen oder Abhängigkeiten bilden keine zweite
+Engine. Die Laufzeit benötigt **Java 21**; für den Bau ist Maven 3.9 oder neuer erforderlich.
 
 | Baustein | Verantwortung |
 | --- | --- |
 | `referencevalidator-cli` | `validate`, `generate-snapshot`, `configuration`; Eingaben, Konfiguration, Ablaufsteuerung, begrenzte Parallelisierung und Berichte. |
-| `referencevalidator-lib` | Öffentliche Schnittstellen, Modelle und Implementierungen für Konfiguration, FHIR-Kontexte, Paketauflösung, Validierung, Snapshots und Modulladen. Boundary-, Control- und Entity-Pakete liegen innerhalb eines Artefakts. |
+| `referencevalidator-lib` | Öffentliche Schnittstellen, Modelle und Implementierungen für Konfiguration, FHIR-Kontexte, Paketauflösung, Validierung, Snapshot-Erzeugung und Modulladung. Boundary-, Control- und Entity-Pakete liegen in einem Artefakt. |
 | `validation-module-api` | Manifestmodell und SPI-Vertrag für externe Validierungsmodule. |
 | `validation-module-parent` und `bom` | Verwalteter Modulbau und abgestimmte Abhängigkeitsversionen; keine deploybaren Validierungsmodule. |
 | `report-aggregate` | Aggregation der JaCoCo-Testabdeckung. |
@@ -564,7 +602,7 @@ Direkte Core-Validierung und Bibliotheksaufrufe mit selbst bereitgestellten Pake
 Ergebnisregeln und Konfiguration
 --------------------------------
 
-Die Validierungsfähigkeit verarbeitet die übergebenen Optionen in dieser Reihenfolge:
+Die Validierungslogik wendet die übergebenen Optionen in dieser Reihenfolge an:
 
 1. Meldungen entfernen, die einer Unterdrückungsregel entsprechen.
 2. Die erste passende Schweregradtransformation in Deklarationsreihenfolge anwenden.
@@ -633,7 +671,12 @@ Bei Bibliotheksintegration sind Validatoren, Kontexte, Batch-Provider/Leases und
 
 Die Archivverarbeitung weist unter anderem absolute Pfade, Pfadtraversierung, Links, doppelte bzw. widersprüchliche Einträge und überschrittene Größen-/Anzahlgrenzen zurück. Diese Schutzmaßnahmen ersetzen keine abgesicherte Betriebsumgebung.
 
-Die Betriebsumgebung des Referenzvalidators ist für die Vertraulichkeit der Daten entscheidend. Für den sicheren Betrieb ist es erforderlich, die Übertragungswege der zu validierenden Daten zum Referenzvalidator sicher zu gestalten und vom unberechtigten Zugriff zu schützen. Die Vertraulichkeit, Integrität und Authentizität der zu validierenden Daten auf dem Weg zum Validator müssen durch den Betreiber durch geeignete technische und/oder organisatorische Maßnahmen sichergestellt werden. Das Gleiche gilt auch für die Entgegennahme bzw. Umleitung der Ausgaben des Referenzvalidators aus der Standardausgabe. Beim Betrieb des Validators neben Drittanwendungen muss die Authentizität und Integrität der Referenzvalidator-Anwendung (der JAR-Datei) sichergestellt werden. Unter anderem sollen die State-of-the-Art-Maßnahmen zum Schutz der Zielumgebung vor unberechtigtem Zugriff bzw. Kompromittierung ergriffen werden.   
+Die Betriebsumgebung ist entscheidend für den Schutz der verarbeiteten Daten. Betreiber müssen die Übertragungswege
+sichern und Vertraulichkeit, Integrität und Authentizität der Eingaben mit geeigneten technischen und organisatorischen
+Maßnahmen gewährleisten. Das gilt auch für die Entgegennahme und Umleitung der Ausgaben des Referenzvalidators über die
+Standardausgabe. Wird der Validator neben Drittanwendungen betrieben, müssen Betreiber außerdem die Authentizität und
+Integrität der Validator-JAR sicherstellen und die Zielumgebung nach aktuellem Stand der Technik vor unberechtigtem
+Zugriff und Kompromittierung schützen.
 
 Bei Einbettung sind die durch die BOM abgestimmten Abhängigkeitsversionen zu verwenden. Dies reduziert Versionsabweichungen, ist aber allein keine Korrektheits- oder Vertraulichkeitsgarantie. Authentizität und Integrität der separat ausgelieferten Modul-JARs müssen ebenso wie die der Validator-JARs sichergestellt werden.
 
@@ -682,7 +725,10 @@ Der Referenzvalidator wird nach [SemVer](https://semver.org/lang/de/) versionier
 
 Ein unabhängiges Modulrelease ist nicht automatisch enginekompatibel. Betreiber übernehmen neue Versionen erst nach Regressionstests; automatische Laufzeitupdates sind nicht vorgesehen. Für reproduzierbare Entscheidungen und Rollback sind exakte JARs, effektive Konfiguration und Pakete samt Herkunft gemäß geltenden Aufbewahrungsregeln zu erhalten. Ein späterer Neubau aus veränderlichen Registries ersetzt die geprüften Artefakte nicht.
 
-Die Prozess-Anforderungen aus den jeweiligen TI-Anwendungen (z.B. [E-Rezept](#e-rezept-anforderungen-an-den-entwicklungsprozess)) müssen beachtet werden. So wird für eine neue Version des Prüfmoduls E-Rezept eine Integrationstestphase eingeplant, bevor die neue Version die alte in ihrer Rolle des [Schiedsrichters](#e-rezept-technische-verarbeitbarkeit-schiedsrichter-rolle-und-problemlösungsverfahren) ablösen kann.
+Die Prozessanforderungen der jeweiligen TI-Anwendungen, etwa die des [E-Rezepts](#e-rezept-anforderungen-an-den-entwicklungsprozess),
+müssen berücksichtigt werden. Vor einer neuen Version des E-Rezept-Prüfmoduls ist eine Integrationstestphase
+einzuplanen, bevor sie die bisherige Version in ihrer Rolle als
+[Schiedsrichter](#e-rezept-technische-verarbeitbarkeit-schiedsrichter-rolle-und-problemlösungsverfahren) ablöst.
 
 
 Change-Management / Problemlösung
@@ -695,24 +741,36 @@ Change-Management / Problemlösung
 3.  Neue Anforderungen, die sich aus alten oder neuen Nutzungsszenarien ergeben (Schnittstelle des Referenzvalidators, Konfigurierbarkeit etc.)
 4.  Interne Optimierungen (Technologieaktualisierungen einschließlich Upgrades des HL7 Core Validators, Verbesserungen hinsichtlich Performance oder Wartbarkeit)
 
-Änderungswünsche, Anmerkungen und Problem-Meldungen können über die [GitHub-Seite des Projektes](https://github.com/gematik/app-referencevalidator) bzw. der dort angegebenen Kontaktmöglichkeiten eingereicht werden.
+Änderungswünsche, Anmerkungen und Problemmeldungen können über die
+[GitHub-Seite des Projekts](https://github.com/gematik/app-referencevalidator) oder die dort angegebenen
+Kontaktmöglichkeiten eingereicht werden.
 
 Die Standardisierungsorganisationen informieren die gematik über anstehende Veröffentlichungen. Die fachliche Prozessanforderung bleibt, neue Profile spätestens drei Monate vor ihrer verpflichtenden Einführung im jeweiligen Modul zum Testen bereitzustellen. Im aktuellen Modell wird dazu ein Modulrelease erstellt; ein Produktrelease ist nur bei notwendigen Validatoränderungen erforderlich. Herausgeber, Kompatibilitätsprüfung und Integrationstestphase sind abzustimmen. Die Frist ist keine automatisch überwachte Laufzeitgarantie.
 
-Die entdeckten und gemeldeten Fehler werden mit dem jeweiligen Steuergremium bewertet und das korrekte Verhalten wird spezifiziert. Es wird entschieden, ob z.B. Korrektur des Prüfmoduls und/oder des Profils erforderlich ist. Dabei wird der Entwicklungsprozess erneut durchlaufen.
+Das zuständige Steuergremium bewertet entdeckte und gemeldete Fehler und legt das erwartete Verhalten fest. Es
+entscheidet außerdem, ob beispielsweise das Prüfmodul, das Profil oder beide korrigiert werden müssen. Anschließend
+wird der Entwicklungsprozess erneut durchlaufen.
 
 E-Rezept: Technische Verarbeitbarkeit, Schiedsrichter-Rolle und Problemlösungsverfahren
 ----------------------
 
-Im Rahmen von E-Rezept spielen die Begriffe der "technischen Verarbeitbarkeit" / "Validität" und des "Schiedsrichters" eine wichtige Rolle. Eine FHIR-Ressource gilt als "technischen verarbeitbar" bzw. "valide" im Kontext von E-Rezept, falls 
-1. sie konform zu einem im Kontext von E-Rezept eingesetzten FHIR-Profil ist und
-2. das referenzierte FHIR-Profil zum Erstellungszeitpunkt der Ressource gültig war
+Im E-Rezept-Kontext sind die Begriffe „technische Verarbeitbarkeit“ beziehungsweise „Validität“ und die Rolle des
+„Schiedsrichters“ zentral. Eine FHIR-Ressource gilt als technisch verarbeitbar beziehungsweise valide, wenn sie
 
-Automatisierte Verfahren benötigen eine einheitliche Umsetzung dieser Regeln. Die Schiedsrichter-Rolle bezieht sich auf das für das Verfahren festgelegte E-Rezept-Modul zusammen mit der vereinbarten Validatorversion und Konfiguration. Die verbindliche Verwendung in Abrechnungsprozessen richtet sich nach der [Technischen Anlage 7, Anhang 2, zur Arzneimittelabrechnungsvereinbarung nach § 300 Absatz 3 SGB V](https://www.gkv-datenaustausch.de/leistungserbringer/apotheken/apotheken.jsp). Installation der Version 3.0 oder eines neuen Modul-JARs allein begründet keine fachliche Freigabe oder Ablösung einer bisherigen Schiedsrichterversion. Für andere Module ist laut README keine solche Verbindlichkeit festgelegt.
+1. einem im E-Rezept verwendeten FHIR-Profil entspricht und
+2. das referenzierte FHIR-Profil zum Erstellungszeitpunkt der Ressource gültig war.
+
+Automatisierte Verfahren benötigen eine einheitliche Umsetzung dieser Regeln. Die Schiedsrichterrolle gilt für die
+festgelegte Kombination aus E-Rezept-Modul, Validatorversion und Konfiguration. Die verbindliche Verwendung in
+Abrechnungsprozessen richtet sich nach der
+[Technischen Anlage 7, Anhang 2, zur Arzneimittelabrechnungsvereinbarung nach § 300 Absatz 3 SGB V](https://www.gkv-datenaustausch.de/leistungserbringer/apotheken/apotheken.jsp).
+Die Installation von Version 3.0 oder eines neuen Modul-JARs allein gibt keine fachliche Freigabe und löst keine
+bisherige Schiedsrichterversion ab. Für andere Module ist laut README keine entsprechende Verbindlichkeit festgelegt.
 
 Normative Grundlage bleiben die Spezifikationen; im Zweifelsfall muss ein Mensch die Konformität bewerten. Ein Valid-Ergebnis nach Unterdrückungen oder Herabstufungen beweist nicht, dass sämtliche Prüfungen erfolgreich durchgeführt wurden. Abweichungen und Einschränkungen müssen im geregelten Problemlösungsverfahren bewertet werden.
 
-Falls es Hinweise gibt, dass die Bewertung des Schiedsrichters für bestimmte FHIR-Ressourcen oder sogar Ressourcenklassen fehlerhaft ist, dann soll wie folgt vorgegangen werden:
+Wenn Hinweise darauf vorliegen, dass der Schiedsrichter bestimmte FHIR-Ressourcen oder ganze Ressourcenklassen
+fehlerhaft bewertet, ist wie folgt vorzugehen:
 
 <ol>
     <li>Der "Schiedsstelle" des Prüfmoduls E-Rezepts werden die Hinweise auf ein potentiell fehlerhaftes Verhalten zur Verfügung gestellt:

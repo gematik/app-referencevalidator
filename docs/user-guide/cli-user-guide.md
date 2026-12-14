@@ -2,8 +2,8 @@
 
 ## Scope
 
-The Reference Validator CLI is a tool that performs operations such as the validation of FHIR resources through
-Implementation Guides defined in validation modules and the generation of snapshots from given FHIR packages.
+The Reference Validator CLI validates FHIR resources against implementation guides defined in validation modules and
+generates snapshots from FHIR packages.
 
 ## Usage
 
@@ -16,7 +16,7 @@ The CLI follows a command-based structure:
 java -jar referencevalidator-cli.jar <command> [options]
 ```
 
-and exposes an help showing the available commands:
+To list the available commands, run:
 
 ```bash
 java -jar referencevalidator-cli.jar --help
@@ -28,9 +28,8 @@ For each command, you can also display help specific to that command:
 java -jar referencevalidator-cli.jar <command> --help
 ```
 
-The CLI application can be executed by passing different arguments, but it supports also the execution through a
-configuration file, in YAML format. Both the `validate` and `generate-snapshot` commands have their own settings, that
-can help you fine-tune the operations.
+Pass options directly to the CLI or provide them in a YAML configuration file. The `validate` and `generate-snapshot`
+commands use separate configuration formats.
 
 For the meaning of diagnostic identifiers such as `REFV-001` and `REFV-009`, see the
 [CLI error code reference](cli-error-codes.md).
@@ -48,8 +47,8 @@ For the meaning of diagnostic identifiers such as `REFV-001` and `REFV-009`, see
 
 ### 1. Configuration Management (`configuration`)
 
-This command allows you to manage the YAML configuration files required for validation or snapshot generation
-operations. You can either validate an existing configuration or generate a new one.
+Use this command to generate a YAML configuration for validation or snapshot generation, or to validate an existing
+configuration.
 
 **Common usage:**
 
@@ -272,6 +271,10 @@ produce at least one `ERROR` or `FATAL` validation message. Other input paths ar
 severities. The command succeeds only when every resource matches its expected validity; reports show expected and
 actual status. Matching expected errors do not fail the command. The check applies to the full input path, including
 parent directory names.
+
+For each resource, the console and validation reports identify the FHIR package coordinates
+(`name#version`) loaded for validation. JSON reports expose them as `packagesUsed`; HTML reports
+show them alongside that resource's validation messages.
 
 **Options:**
 
