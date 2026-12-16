@@ -1,5 +1,5 @@
 id: "eau"
-version: "1.3"
+version: "1.4"
 errorOnUnknownProfile: "true"
 anyExtensionsAllowed: "false"
 ignoredCodeSystems:
@@ -56,6 +56,16 @@ dependencyLists:
       - "kbv.basis-1.7.0.tgz"
       - "de.basisprofil.r4-1.5.2.tgz"
     validFrom: "2026-01-27"
+    validTill: "2026-09-30"
+
+  kbv.ita.eau.1.2.1-from-10-2026:
+    packages:
+      - "kbv.ita.eau-1.2.1.tgz"
+      - "gematik.kbv.eau.sfhir.cs.vs-1.3.0.tgz" # Update KBV_CS_SFHIR_KBV_DMP --> 1.07
+      - "kbv.ita.for-1.2.1.tgz"
+      - "kbv.basis-1.7.0.tgz"
+      - "de.basisprofil.r4-1.5.2.tgz"
+    validFrom: "2026-10-01"
 
 supportedProfiles:
   "http://hl7.org/fhir/StructureDefinition/Bundle":
@@ -79,6 +89,7 @@ supportedProfiles:
         dependencyLists:
           - "kbv.ita.eau.1.2.0"
           - "kbv.ita.eau.1.2.1"
+          - "kbv.ita.eau.1.2.1-from-10-2026"
         creationDateLocator: "Bundle.entry.resource.where(meta.profile.contains('KBV_PR_EAU_Composition')).date"
 
   "https://fhir.kbv.de/StructureDefinition/KBV_PR_EAU_Composition":
@@ -96,6 +107,7 @@ supportedProfiles:
         dependencyLists:
           - "kbv.ita.eau.1.2.0"
           - "kbv.ita.eau.1.2.1"
+          - "kbv.ita.eau.1.2.1-from-10-2026"
         creationDateLocator: "date"
 
   "https://fhir.kbv.de/StructureDefinition/KBV_PR_EAU_Condition_AU":
@@ -111,7 +123,7 @@ supportedProfiles:
         dependencyLists:
           - "kbv.ita.eau.1.2.0"
           - "kbv.ita.eau.1.2.1"
-
+          - "kbv.ita.eau.1.2.1-from-10-2026"
   "https://fhir.kbv.de/StructureDefinition/KBV_PR_EAU_Condition_ICD":
     profileVersions:
       1.0.2:
@@ -125,7 +137,7 @@ supportedProfiles:
         dependencyLists:
           - "kbv.ita.eau.1.2.0"
           - "kbv.ita.eau.1.2.1"
-
+          - "kbv.ita.eau.1.2.1-from-10-2026"
   "https://fhir.kbv.de/StructureDefinition/KBV_PR_EAU_Condition_Text":
     profileVersions:
       1.0.2:
@@ -139,6 +151,7 @@ supportedProfiles:
         dependencyLists:
           - "kbv.ita.eau.1.2.0"
           - "kbv.ita.eau.1.2.1"
+          - "kbv.ita.eau.1.2.1-from-10-2026"
 
   "https://fhir.kbv.de/StructureDefinition/KBV_PR_EAU_ServiceRequest_steps":
     profileVersions:
@@ -153,6 +166,7 @@ supportedProfiles:
         dependencyLists:
           - "kbv.ita.eau.1.2.0"
           - "kbv.ita.eau.1.2.1"
+          - "kbv.ita.eau.1.2.1-from-10-2026"
 
   "https://fhir.kbv.de/StructureDefinition/KBV_PR_EAU_Storno":
     profileVersions:
@@ -167,7 +181,7 @@ supportedProfiles:
         dependencyLists:
           - "kbv.ita.eau.1.2.0"
           - "kbv.ita.eau.1.2.1"
-
+          - "kbv.ita.eau.1.2.1-from-10-2026"
   "https://fhir.kbv.de/StructureDefinition/KBV_PR_EAU_Storno_Bundle":
     profileVersions:
       1.0.2:
@@ -183,6 +197,7 @@ supportedProfiles:
         dependencyLists:
           - "kbv.ita.eau.1.2.0"
           - "kbv.ita.eau.1.2.1"
+          - "kbv.ita.eau.1.2.1-from-10-2026"
         creationDateLocator: "Bundle.entry.resource.where(meta.profile.contains('KBV_PR_EAU_Storno_Composition')).date"
 
   "https://fhir.kbv.de/StructureDefinition/KBV_PR_EAU_Storno_Composition":
@@ -200,6 +215,7 @@ supportedProfiles:
         dependencyLists:
           - "kbv.ita.eau.1.2.0"
           - "kbv.ita.eau.1.2.1"
+          - "kbv.ita.eau.1.2.1-from-10-2026"
         creationDateLocator: "date"
 
   "https://fhir.kbv.de/StructureDefinition/KBV_PR_EAU_health_insurance_Practitioner":
@@ -215,3 +231,4 @@ supportedProfiles:
         dependencyLists:
           - "kbv.ita.eau.1.2.0"
           - "kbv.ita.eau.1.2.1"
+          - "kbv.ita.eau.1.2.1-from-10-2026"

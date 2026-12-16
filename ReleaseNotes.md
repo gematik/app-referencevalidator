@@ -2,6 +2,16 @@
 
 # Release Notes
 
+## Release 2.16.9 (2026-12)
+
+> [!IMPORTANT]
+> A new major Version of the Reference Validator will be soon released, with major breaking changes
+
+### changed
+
+- `eAU` Module: 
+  - Updated the ValueSets with the new KBV values
+
 ## Release 2.16.8 (2026-11)
 
 > [!IMPORTANT]
