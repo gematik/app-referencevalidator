@@ -1,0 +1,3 @@
+de.abda.erezeptabgabedatenbasis-1.5.0.tgz
+- Profile-DAV-PR-Base-Apotheke.json
+	- drop constraint "PR-Apotheke-1" which previously never triggered due to a bug in the currently used HAPI version

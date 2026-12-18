@@ -2,6 +2,15 @@
 
 # Release Notes
 
+## Release 2.16.10 (2026-12)
+
+> [!IMPORTANT]
+> A new major Version of the Reference Validator will be soon released, with major breaking changes
+
+### added
+
+- eRP Module 2.24
+
 ## Release 2.16.9 (2026-12)
 
 > [!IMPORTANT]

@@ -1,0 +1,5 @@
+de.abda.erezeptabgabedatenbasis-1.5.0.tgz -> de.abda.erezeptabgabedatenbasis-1.5.1.tgz:
+- Profile-DAV-PR-Base-Apotheke.json
+    - syntactic change in constraint "PR-Apotheke-1" to activate evaluation of the error severity level
+    - Package für stichtagsbezogene Umstellung kopiert (1.5.1)...
+
