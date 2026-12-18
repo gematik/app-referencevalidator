@@ -75,7 +75,7 @@ Siehe [Release Notes](ReleaseNotes.md)
 
 | **Modul**                                      | **Version** |
 |------------------------------------------------|------------|
-| E-Rezept                                       | 2.23       |
+| E-Rezept                                       | 2.24       |
 | Elektronische Arbeitsunfähigkeitsbescheinigung | 1.4        |
 | FHIR Core                                      | 1.0        |
 | E-Rezept Abrechnungsdaten (experimentell)      | 0.4        |
