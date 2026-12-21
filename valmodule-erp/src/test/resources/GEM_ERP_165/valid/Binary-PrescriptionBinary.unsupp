@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Binary xmlns="http://hl7.org/fhir">
+    <id value="PrescriptionBinary"/>
+    <contentType value="application/pkcs7-mime"/>
+    <data value="dGhpcyBibG9iIGlzIHNuaXBwZWQ="/>
+</Binary>

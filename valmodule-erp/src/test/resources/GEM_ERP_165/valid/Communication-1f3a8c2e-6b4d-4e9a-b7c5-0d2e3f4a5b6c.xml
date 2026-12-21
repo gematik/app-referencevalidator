@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Communication xmlns="http://hl7.org/fhir">
+    <id value="1f3a8c2e-6b4d-4e9a-b7c5-0d2e3f4a5b6c"/>
+    <meta>
+        <profile value="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_Communication_Representative|1.6"/>
+    </meta>
+    <text>
+        <status value="generated"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: Communication 1f3a8c2e-6b4d-4e9a-b7c5-0d2e3f4a5b6c
+                </b>
+            </p>
+            <a name="1f3a8c2e-6b4d-4e9a-b7c5-0d2e3f4a5b6c"/>
+            <a name="hc1f3a8c2e-6b4d-4e9a-b7c5-0d2e3f4a5b6c"/>
+            <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                <p style="margin-bottom: 0px"/>
+                <p style="margin-bottom: 0px">
+                    Profil:
+                    <a href="StructureDefinition-GEM-ERP-PR-Communication-Representative.html">
+                        Kommunikation zwischen Patient und Vertreter
+                    </a>
+                    version: 1.6.5
+                </p>
+            </div>
+            <p>
+                <b>
+                    basedOn
+                </b>
+                :
+                <a href="Task-607255ed-ce41-47fc-aad3-cfce1c39963f.html">
+                    Task: extension = Flowtype für Apothekenpflichtige Arzneimittel (CodeSystem der Flowtypen#160),2026-07-01,2026-07-01; identifier = https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_PrescriptionId#160.000.033.491.280.78,https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_AccessCode#777bea0e13cc9c42ceec14aec3ddee2263325dc2c6c699db115f58fe423607ea; status = ready; intent = order; authoredOn = 2026-07-01 15:29:00+0000; lastModified = 2026-07-01 16:44:00+0000; performerType = Öffentliche Apotheke
+                </a>
+            </p>
+            <p>
+                <b>
+                    status
+                </b>
+                : Unknown
+            </p>
+            <p>
+                <b>
+                    sent
+                </b>
+                : 2026-07-01 15:29:00+0000
+            </p>
+            <p>
+                <b>
+                    recipient
+                </b>
+                : Identifier: NamingSystemKVID/X234567890
+            </p>
+            <p>
+                <b>
+                    sender
+                </b>
+                : Identifier: NamingSystemKVID/X123456789
+            </p>
+            <h3>
+                Payloads
+            </h3>
+            <table class="grid">
+                <tr>
+                    <td style="display: none">
+                        -
+                    </td>
+                    <td>
+                        <b>
+                            Content[x]
+                        </b>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="display: none">
+                        *
+                    </td>
+                    <td>
+                        Kannst du das Rezept bitte für mich in der Apotheke einlösen?
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </text>
+    <basedOn>
+        <reference value="Task/607255ed-ce41-47fc-aad3-cfce1c39963f"/>
+    </basedOn>
+    <status value="unknown"/>
+    <sent value="2027-07-01T15:29:00.434+00:00"/>
+    <recipient>
+        <identifier>
+            <system value="http://fhir.de/sid/gkv/kvid-10"/>
+            <value value="X234567890"/>
+        </identifier>
+    </recipient>
+    <sender>
+        <identifier>
+            <system value="http://fhir.de/sid/gkv/kvid-10"/>
+            <value value="X123456789"/>
+        </identifier>
+    </sender>
+    <payload>
+        <contentString value="Kannst du das Rezept bitte für mich in der Apotheke einlösen?"/>
+    </payload>
+</Communication>

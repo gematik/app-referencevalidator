@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OperationOutcome xmlns="http://hl7.org/fhir">
+    <id value="ExampleOperationCloseError"/>
+    <text>
+        <status value="generated"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: OperationOutcome ExampleOperationCloseError
+                </b>
+            </p>
+            <a name="ExampleOperationCloseError"/>
+            <a name="hcExampleOperationCloseError"/>
+            <h3>
+                Issues
+            </h3>
+            <table class="grid">
+                <tr>
+                    <td style="display: none">
+                        -
+                    </td>
+                    <td>
+                        <b>
+                            Severity
+                        </b>
+                    </td>
+                    <td>
+                        <b>
+                            Code
+                        </b>
+                    </td>
+                    <td>
+                        <b>
+                            Details
+                        </b>
+                    </td>
+                    <td>
+                        <b>
+                            Diagnostics
+                        </b>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="display: none">
+                        *
+                    </td>
+                    <td>
+                        Error
+                    </td>
+                    <td>
+                        Invalid Content
+                    </td>
+                    <td>
+                        <span title="Codes:">
+                            FHIR-Validation error
+                        </span>
+                    </td>
+                    <td>
+                        MedicationDispense.status: error: Value closed not allowed for ValueSet binding, allowed are 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]cancelled, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]completed, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]declined, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]entered-in-error, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]in-progress, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]on-hold, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]preparation, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]stopped, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]unknown 
+(from profile: https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_MedicationDispense|1.2); 
+MedicationDispense.status: error: Value closed not allowed for ValueSet binding, allowed are 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]cancelled, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]completed, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]declined, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]entered-in-error, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]in-progress, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]on-hold, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]preparation, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]stopped, 
+[http://terminology.hl7.org/CodeSystem/medicationdispense-status]unknown 
+(from profile: http://hl7.org/fhir/StructureDefinition/MedicationDispense|4.0.1); 
+MedicationDispense.status: error: value must match fixed value: "completed" (but is "closed") 
+(from profile: https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_MedicationDispense|1.2);
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </text>
+    <issue>
+        <severity value="error"/>
+        <code value="invalid"/>
+        <details>
+            <text value="FHIR-Validation error"/>
+        </details>
+        <diagnostics value="MedicationDispense.status: error: Value closed not allowed for ValueSet binding, allowed are &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]cancelled, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]completed, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]declined, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]entered-in-error, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]in-progress, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]on-hold, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]preparation, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]stopped, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]unknown &#xA;(from profile: https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_MedicationDispense|1.2); &#xA;MedicationDispense.status: error: Value closed not allowed for ValueSet binding, allowed are &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]cancelled, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]completed, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]declined, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]entered-in-error, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]in-progress, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]on-hold, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]preparation, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]stopped, &#xA;[http://terminology.hl7.org/CodeSystem/medicationdispense-status]unknown &#xA;(from profile: http://hl7.org/fhir/StructureDefinition/MedicationDispense|4.0.1); &#xA;MedicationDispense.status: error: value must match fixed value: &quot;completed&quot; (but is &quot;closed&quot;) &#xA;(from profile: https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_MedicationDispense|1.2);"/>
+    </issue>
+</OperationOutcome>

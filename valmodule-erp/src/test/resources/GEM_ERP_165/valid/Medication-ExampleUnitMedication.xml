@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Medication xmlns="http://hl7.org/fhir">
+    <id value="ExampleUnitMedication"/>
+    <meta>
+        <profile value="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_Medication|1.6"/>
+    </meta>
+    <text>
+        <status value="generated"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: Medication ExampleUnitMedication
+                </b>
+            </p>
+            <a name="ExampleUnitMedication"/>
+            <a name="hcExampleUnitMedication"/>
+            <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                <p style="margin-bottom: 0px"/>
+                <p style="margin-bottom: 0px">
+                    Profil:
+                    <a href="StructureDefinition-GEM-ERP-PR-Medication.html">
+                        Medikament zur Ausgabe des Rezepts
+                    </a>
+                    version: 1.6.5
+                </p>
+            </div>
+            <p>
+                <b>
+                    code
+                </b>
+                :
+                <span title="Codes:{http://fhir.de/CodeSystem/ifa/pzn 08585997}">
+                    Prospan® Hustensaft 100ml N1
+                </span>
+            </p>
+            <p>
+                <b>
+                    amount
+                </b>
+                : 1(unit Packungen from http://bfarm.de/DimensionsloseEinheiten)
+                <span style="background: LightGoldenRodYellow">
+                    (Details: DimensionsloseEinheiten  codePackungen = 'Packungen')
+                </span>
+                /1
+            </p>
+            <h3>
+                Ingredients
+            </h3>
+            <table class="grid">
+                <tr>
+                    <td style="display: none">
+                        -
+                    </td>
+                    <td>
+                        <b>
+                            Item[x]
+                        </b>
+                    </td>
+                    <td>
+                        <b>
+                            Strength
+                        </b>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="display: none">
+                        *
+                    </td>
+                    <td>
+                        <span title="Codes:{http://fhir.de/CodeSystem/ask 11704}">
+                            Efeublätter, TE mit Ethanol/Ethanol-Wasser
+                        </span>
+                    </td>
+                    <td>
+                        7 ml
+                        <span style="background: LightGoldenRodYellow">
+                            (Details: UCUM  codeml = 'ml')
+                        </span>
+                        /1
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </text>
+    <code>
+        <coding>
+            <system value="http://fhir.de/CodeSystem/ifa/pzn"/>
+            <code value="08585997"/>
+        </coding>
+        <text value="Prospan® Hustensaft 100ml N1"/>
+    </code>
+    <amount>
+        <numerator>
+            <value value="1"/>
+            <system value="http://bfarm.de/DimensionsloseEinheiten"/>
+            <code value="Packungen"/>
+        </numerator>
+        <denominator>
+            <value value="1"/>
+        </denominator>
+    </amount>
+    <ingredient>
+        <itemCodeableConcept>
+            <coding>
+                <system value="http://fhir.de/CodeSystem/ask"/>
+                <code value="11704"/>
+            </coding>
+            <text value="Efeublätter, TE mit Ethanol/Ethanol-Wasser"/>
+        </itemCodeableConcept>
+        <strength>
+            <numerator>
+                <value value="7"/>
+                <system value="http://unitsofmeasure.org"/>
+                <code value="ml"/>
+            </numerator>
+            <denominator>
+                <value value="1"/>
+            </denominator>
+        </strength>
+    </ingredient>
+</Medication>

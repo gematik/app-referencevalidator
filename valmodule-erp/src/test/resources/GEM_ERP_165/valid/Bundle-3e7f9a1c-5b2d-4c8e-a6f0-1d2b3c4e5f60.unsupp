@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Bundle xmlns="http://hl7.org/fhir">
+    <id value="3e7f9a1c-5b2d-4c8e-a6f0-1d2b3c4e5f60"/>
+    <meta>
+        <tag>
+            <display value="Platzhalter: DiGA-Verordnungs-Bundle aus kbv.ita.evdga"/>
+        </tag>
+    </meta>
+    <identifier>
+        <system value="https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_PrescriptionId"/>
+        <value value="162.000.000.000.000.01"/>
+    </identifier>
+    <type value="collection"/>
+    <timestamp value="2027-07-01T15:29:00+00:00"/>
+</Bundle>

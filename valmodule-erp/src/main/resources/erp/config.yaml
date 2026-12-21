@@ -2,6 +2,7 @@ id: "erp"
 version: "2.24"
 errorOnUnknownProfile: "true"
 anyExtensionsAllowed: "false"
+anyExtensionsAllowed: "false"
 ignoredCodeSystems:
   - "http://fhir.de/CodeSystem/ifa/pzn"
   - "http://fhir.de/CodeSystem/ask"
@@ -344,7 +345,7 @@ dependencyLists:
         locatorString: stimmt mit keinem bekannten Slice
         messageLocationRegex: meta.profile
     validFrom: "2026-10-01"
-    validTill: "2027-01-16"
+    validTill: "2027-02-16"
 
   kbv.ita.erp-1.4.5:
     packages:
@@ -365,7 +366,7 @@ dependencyLists:
         severityLevelTo: "error"
         locatorString: stimmt mit keinem bekannten Slice
         messageLocationRegex: meta.profile
-    validFrom: "2027-01-17"
+    validFrom: "2027-02-17"
 
   kbv.itv.evdga.1.1.0-4-2025:
     packages:
@@ -881,7 +882,7 @@ dependencyLists:
     validFrom: "2025-10-01"
     validTill: "2027-01-31"
 
-  de.abda.erezeptabgabedatenpkv.1.4.1:
+  de.abda.erezeptabgabedatenpkv.1.4.0-2-2027:
     packages:
       - "de.abda.erezeptabgabedatenpkv-1.4.1.tgz"
       - "de.abda.erezeptabgabedatenbasis-1.5.1.tgz"
@@ -1118,7 +1119,7 @@ supportedProfiles:
       1.4:
         dependencyLists:
           - "de.abda.erezeptabgabedatenpkv.1.4.0"
-          - "de.abda.erezeptabgabedatenpkv.1.4.1"
+          - "de.abda.erezeptabgabedatenpkv.1.4.0-2-2027"
         creationDateLocator: "Bundle.entry.resource.where(meta.profile.contains('DAV-PKV-PR-ERP-Abgabeinformationen')).whenHandedOver"
 
   "http://fhir.abda.de/eRezeptAbgabedaten/StructureDefinition/DAV-PKV-PR-ERP-AbgabedatenComposition":
@@ -1132,7 +1133,7 @@ supportedProfiles:
       1.4:
         dependencyLists:
           - "de.abda.erezeptabgabedatenpkv.1.4.0"
-          - "de.abda.erezeptabgabedatenpkv.1.4.1"
+          - "de.abda.erezeptabgabedatenpkv.1.4.0-2-2027"
 
   "http://fhir.abda.de/eRezeptAbgabedaten/StructureDefinition/DAV-PKV-PR-ERP-Abgabeinformationen":
     profileVersions:
@@ -1147,7 +1148,7 @@ supportedProfiles:
       1.4:
         dependencyLists:
           - "de.abda.erezeptabgabedatenpkv.1.4.0"
-          - "de.abda.erezeptabgabedatenpkv.1.4.1"
+          - "de.abda.erezeptabgabedatenpkv.1.4.0-2-2027"
         creationDateLocator: "whenHandedOver"
 
   "http://fhir.abda.de/eRezeptAbgabedaten/StructureDefinition/DAV-PKV-PR-ERP-Abrechnungszeilen":
@@ -1161,7 +1162,7 @@ supportedProfiles:
       1.4:
         dependencyLists:
           - "de.abda.erezeptabgabedatenpkv.1.4.0"
-          - "de.abda.erezeptabgabedatenpkv.1.4.1"
+          - "de.abda.erezeptabgabedatenpkv.1.4.0-2-2027"
 
   "http://fhir.abda.de/eRezeptAbgabedaten/StructureDefinition/DAV-PKV-PR-ERP-Apotheke":
     profileVersions:
@@ -1174,7 +1175,7 @@ supportedProfiles:
       1.4:
         dependencyLists:
           - "de.abda.erezeptabgabedatenpkv.1.4.0"
-          - "de.abda.erezeptabgabedatenpkv.1.4.1"
+          - "de.abda.erezeptabgabedatenpkv.1.4.0-2-2027"
 
   "http://fhir.abda.de/eRezeptAbgabedaten/StructureDefinition/DAV-PKV-PR-ERP-ZusatzdatenEinheit":
     profileVersions:
@@ -1187,7 +1188,7 @@ supportedProfiles:
       1.4:
         dependencyLists:
           - "de.abda.erezeptabgabedatenpkv.1.4.0"
-          - "de.abda.erezeptabgabedatenpkv.1.4.1"
+          - "de.abda.erezeptabgabedatenpkv.1.4.0-2-2027"
 
   "http://fhir.abda.de/eRezeptAbgabedaten/StructureDefinition/DAV-PKV-PR-ERP-ZusatzdatenHerstellung":
     profileVersions:
@@ -1200,7 +1201,7 @@ supportedProfiles:
       1.4:
         dependencyLists:
           - "de.abda.erezeptabgabedatenpkv.1.4.0"
-          - "de.abda.erezeptabgabedatenpkv.1.4.1"
+          - "de.abda.erezeptabgabedatenpkv.1.4.0-2-2027"
 
   "http://fhir.abda.de/eRezeptAbgabedaten/StructureDefinition/DAV-PR-ERP-AbgabedatenBundle":
     profileVersions:

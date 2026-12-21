@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Medication xmlns="http://hl7.org/fhir">
+    <id value="SimpleMedication"/>
+    <meta>
+        <profile value="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_Medication|1.6"/>
+    </meta>
+    <text>
+        <status value="generated"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: Medication SimpleMedication
+                </b>
+            </p>
+            <a name="SimpleMedication"/>
+            <a name="hcSimpleMedication"/>
+            <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                <p style="margin-bottom: 0px"/>
+                <p style="margin-bottom: 0px">
+                    Profil:
+                    <a href="StructureDefinition-GEM-ERP-PR-Medication.html">
+                        Medikament zur Ausgabe des Rezepts
+                    </a>
+                    version: 1.6.5
+                </p>
+            </div>
+            <p>
+                <b>
+                    code
+                </b>
+                :
+                <span title="Codes:{http://fhir.de/CodeSystem/ifa/pzn 06313728}">
+                    06313728
+                </span>
+            </p>
+            <h3>
+                Batches
+            </h3>
+            <table class="grid">
+                <tr>
+                    <td style="display: none">
+                        -
+                    </td>
+                    <td>
+                        <b>
+                            LotNumber
+                        </b>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="display: none">
+                        *
+                    </td>
+                    <td>
+                        1234567890
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </text>
+    <code>
+        <coding>
+            <system value="http://fhir.de/CodeSystem/ifa/pzn"/>
+            <code value="06313728"/>
+        </coding>
+    </code>
+    <batch>
+        <lotNumber value="1234567890"/>
+    </batch>
+</Medication>

@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Medication xmlns="http://hl7.org/fhir">
+    <id value="Medication-Rezeptur"/>
+    <meta>
+        <profile value="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_Medication|1.6"/>
+    </meta>
+    <text>
+        <status value="extensions"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: Medication Medication-Rezeptur
+                </b>
+            </p>
+            <a name="Medication-Rezeptur"/>
+            <a name="hcMedication-Rezeptur"/>
+            <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                <p style="margin-bottom: 0px"/>
+                <p style="margin-bottom: 0px">
+                    Profil:
+                    <a href="StructureDefinition-GEM-ERP-PR-Medication.html">
+                        Medikament zur Ausgabe des Rezepts
+                    </a>
+                    version: 1.6.5
+                </p>
+            </div>
+            <p>
+                <b>
+                    DrugCategoryExtension
+                </b>
+                : epa-drug-category-cs: 00 (00)
+            </p>
+            <p>
+                <b>
+                    Medication Type
+                </b>
+                :
+                <a href="http://snomed.info/id/1208954007">
+                    SNOMED CT: 1208954007
+                </a>
+                (Extemporaneous preparation (product))
+            </p>
+            <p>
+                <b>
+                    MedicationIsVaccineExtension
+                </b>
+                : false
+            </p>
+            <p>
+                <b>
+                    code
+                </b>
+                :
+                <span title="Codes:">
+                    Hydrocortison-Dexpanthenol-Salbe
+                </span>
+            </p>
+            <p>
+                <b>
+                    form
+                </b>
+                :
+                <span title="Codes:{https://fhir.kbv.de/CodeSystem/KBV_CS_SFHIR_KBV_DARREICHUNGSFORM SAL}">
+                    SAL
+                </span>
+            </p>
+            <p>
+                <b>
+                    amount
+                </b>
+                : 20 ml/1
+            </p>
+            <blockquote>
+                <p>
+                    <b>
+                        ingredient
+                    </b>
+                </p>
+                <p>
+                    <b>
+                        item
+                    </b>
+                    :
+                    <a href="#hcMedication-Rezeptur/MedicationHydrocortison">
+                        Medication Hydrocortison 1% Creme
+                    </a>
+                </p>
+                <p>
+                    <b>
+                        isActive
+                    </b>
+                    : true
+                </p>
+                <p>
+                    <b>
+                        strength
+                    </b>
+                    : 50 g
+                    <span style="background: LightGoldenRodYellow">
+                        (Details: UCUM  codeg = 'g')
+                    </span>
+                    /100 g
+                    <span style="background: LightGoldenRodYellow">
+                        (Details: UCUM  codeg = 'g')
+                    </span>
+                </p>
+            </blockquote>
+            <blockquote>
+                <p>
+                    <b>
+                        ingredient
+                    </b>
+                </p>
+                <p>
+                    <b>
+                        item
+                    </b>
+                    :
+                    <a href="#hcMedication-Rezeptur/MedicationDexpanthenol">
+                        Medication Dexpanthenol 5% Creme
+                    </a>
+                </p>
+                <p>
+                    <b>
+                        isActive
+                    </b>
+                    : true
+                </p>
+                <p>
+                    <b>
+                        strength
+                    </b>
+                    : 50 g
+                    <span style="background: LightGoldenRodYellow">
+                        (Details: UCUM  codeg = 'g')
+                    </span>
+                    /100 g
+                    <span style="background: LightGoldenRodYellow">
+                        (Details: UCUM  codeg = 'g')
+                    </span>
+                </p>
+            </blockquote>
+            <hr/>
+            <blockquote>
+                <p class="res-header-id">
+                    <b>
+                        Generated Narrative: Medication #MedicationHydrocortison
+                    </b>
+                </p>
+                <a name="Medication-Rezeptur/MedicationHydrocortison"/>
+                <a name="hcMedication-Rezeptur/MedicationHydrocortison"/>
+                <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                    <p style="margin-bottom: 0px"/>
+                    <p style="margin-bottom: 0px">
+                        Profil:
+                        <a href="https://gematik.de/fhir/ti/1.4.1/StructureDefinition-ti-medication-pzn-ingredient-dgmp.html">
+                            TI Medication PZN Ingredient dgMP
+                        </a>
+                    </p>
+                </div>
+                <p>
+                    <b>
+                        Medication Type
+                    </b>
+                    :
+                    <a href="http://snomed.info/id/781405001">
+                        SNOMED CT: 781405001
+                    </a>
+                    (Medicinal product package (product))
+                </p>
+                <p>
+                    <b>
+                        code
+                    </b>
+                    :
+                    <span title="Codes:{http://fhir.de/CodeSystem/ifa/pzn 03424249}">
+                        Hydrocortison 1% Creme
+                    </span>
+                </p>
+                <h3>
+                    Batches
+                </h3>
+                <table class="grid">
+                    <tr>
+                        <td style="display: none">
+                            -
+                        </td>
+                        <td>
+                            <b>
+                                LotNumber
+                            </b>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="display: none">
+                            *
+                        </td>
+                        <td>
+                            56498416854
+                        </td>
+                    </tr>
+                </table>
+            </blockquote>
+            <hr/>
+            <blockquote>
+                <p class="res-header-id">
+                    <b>
+                        Generated Narrative: Medication #MedicationDexpanthenol
+                    </b>
+                </p>
+                <a name="Medication-Rezeptur/MedicationDexpanthenol"/>
+                <a name="hcMedication-Rezeptur/MedicationDexpanthenol"/>
+                <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                    <p style="margin-bottom: 0px"/>
+                    <p style="margin-bottom: 0px">
+                        Profil:
+                        <a href="https://gematik.de/fhir/ti/1.4.1/StructureDefinition-ti-medication-pzn-ingredient-dgmp.html">
+                            TI Medication PZN Ingredient dgMP
+                        </a>
+                    </p>
+                </div>
+                <p>
+                    <b>
+                        Medication Type
+                    </b>
+                    :
+                    <a href="http://snomed.info/id/781405001">
+                        SNOMED CT: 781405001
+                    </a>
+                    (Medicinal product package (product))
+                </p>
+                <p>
+                    <b>
+                        code
+                    </b>
+                    :
+                    <span title="Codes:{http://fhir.de/CodeSystem/ifa/pzn 16667195}">
+                        Dexpanthenol 5% Creme
+                    </span>
+                </p>
+                <h3>
+                    Batches
+                </h3>
+                <table class="grid">
+                    <tr>
+                        <td style="display: none">
+                            -
+                        </td>
+                        <td>
+                            <b>
+                                LotNumber
+                            </b>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="display: none">
+                            *
+                        </td>
+                        <td>
+                            0132456
+                        </td>
+                    </tr>
+                </table>
+            </blockquote>
+        </div>
+    </text>
+    <contained>
+        <Medication>
+            <id value="MedicationHydrocortison"/>
+            <meta>
+                <profile value="https://gematik.de/fhir/ti/StructureDefinition/ti-medication-pzn-ingredient-dgmp"/>
+            </meta>
+            <extension url="https://gematik.de/fhir/epa-medication/StructureDefinition/epa-medication-type-extension">
+                <valueCoding>
+                    <system value="http://snomed.info/sct"/>
+                    <code value="781405001"/>
+                    <display value="Medicinal product package (product)"/>
+                </valueCoding>
+            </extension>
+            <code>
+                <coding>
+                    <system value="http://fhir.de/CodeSystem/ifa/pzn"/>
+                    <code value="03424249"/>
+                    <display value="Hydrocortison 1% Creme"/>
+                </coding>
+            </code>
+            <batch>
+                <lotNumber value="56498416854"/>
+            </batch>
+        </Medication>
+    </contained>
+    <contained>
+        <Medication>
+            <id value="MedicationDexpanthenol"/>
+            <meta>
+                <profile value="https://gematik.de/fhir/ti/StructureDefinition/ti-medication-pzn-ingredient-dgmp"/>
+            </meta>
+            <extension url="https://gematik.de/fhir/epa-medication/StructureDefinition/epa-medication-type-extension">
+                <valueCoding>
+                    <system value="http://snomed.info/sct"/>
+                    <code value="781405001"/>
+                    <display value="Medicinal product package (product)"/>
+                </valueCoding>
+            </extension>
+            <code>
+                <coding>
+                    <system value="http://fhir.de/CodeSystem/ifa/pzn"/>
+                    <code value="16667195"/>
+                    <display value="Dexpanthenol 5% Creme"/>
+                </coding>
+            </code>
+            <batch>
+                <lotNumber value="0132456"/>
+            </batch>
+        </Medication>
+    </contained>
+    <extension url="https://gematik.de/fhir/epa-medication/StructureDefinition/drug-category-extension">
+        <valueCoding>
+            <system value="https://gematik.de/fhir/epa-medication/CodeSystem/epa-drug-category-cs"/>
+            <code value="00"/>
+        </valueCoding>
+    </extension>
+    <extension url="https://gematik.de/fhir/epa-medication/StructureDefinition/epa-medication-type-extension">
+        <valueCoding>
+            <system value="http://snomed.info/sct"/>
+            <code value="1208954007"/>
+            <display value="Extemporaneous preparation (product)"/>
+        </valueCoding>
+    </extension>
+    <extension url="https://gematik.de/fhir/epa-medication/StructureDefinition/medication-id-vaccine-extension">
+        <valueBoolean value="false"/>
+    </extension>
+    <code>
+        <text value="Hydrocortison-Dexpanthenol-Salbe"/>
+    </code>
+    <form>
+        <coding>
+            <system value="https://fhir.kbv.de/CodeSystem/KBV_CS_SFHIR_KBV_DARREICHUNGSFORM"/>
+            <code value="SAL"/>
+        </coding>
+    </form>
+    <amount>
+        <numerator>
+            <extension url="https://gematik.de/fhir/epa-medication/StructureDefinition/medication-total-quantity-formulation-extension">
+                <valueString value="100"/>
+            </extension>
+            <value value="20"/>
+            <unit value="ml"/>
+        </numerator>
+        <denominator>
+            <value value="1"/>
+        </denominator>
+    </amount>
+    <ingredient>
+        <itemReference>
+            <reference value="#MedicationHydrocortison"/>
+        </itemReference>
+        <isActive value="true"/>
+        <strength>
+            <numerator>
+                <value value="50"/>
+                <system value="http://unitsofmeasure.org"/>
+                <code value="g"/>
+            </numerator>
+            <denominator>
+                <value value="100"/>
+                <system value="http://unitsofmeasure.org"/>
+                <code value="g"/>
+            </denominator>
+        </strength>
+    </ingredient>
+    <ingredient>
+        <itemReference>
+            <reference value="#MedicationDexpanthenol"/>
+        </itemReference>
+        <isActive value="true"/>
+        <strength>
+            <numerator>
+                <value value="50"/>
+                <system value="http://unitsofmeasure.org"/>
+                <code value="g"/>
+            </numerator>
+            <denominator>
+                <value value="100"/>
+                <system value="http://unitsofmeasure.org"/>
+                <code value="g"/>
+            </denominator>
+        </strength>
+    </ingredient>
+</Medication>

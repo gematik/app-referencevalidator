@@ -1,0 +1,374 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Medication xmlns="http://hl7.org/fhir">
+    <id value="Medication-Kombipackung"/>
+    <meta>
+        <profile value="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_Medication|1.6"/>
+    </meta>
+    <text>
+        <status value="extensions"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: Medication Medication-Kombipackung
+                </b>
+            </p>
+            <a name="Medication-Kombipackung"/>
+            <a name="hcMedication-Kombipackung"/>
+            <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                <p style="margin-bottom: 0px"/>
+                <p style="margin-bottom: 0px">
+                    Profil:
+                    <a href="StructureDefinition-GEM-ERP-PR-Medication.html">
+                        Medikament zur Ausgabe des Rezepts
+                    </a>
+                    version: 1.6.5
+                </p>
+            </div>
+            <p>
+                <b>
+                    MedicationIsVaccineExtension
+                </b>
+                : false
+            </p>
+            <p>
+                <b>
+                    DrugCategoryExtension
+                </b>
+                : epa-drug-category-cs: 00 (Arzneimittel oder in die Arzneimittelversorgung nach § 31 SGB V einbezogenes Produkt)
+            </p>
+            <p>
+                <b>
+                    code
+                </b>
+                :
+                <span title="Codes:{http://fhir.de/CodeSystem/ifa/pzn 1746517}">
+                    CROMO-RATIOPHARM Kombipackung
+                </span>
+            </p>
+            <p>
+                <b>
+                    status
+                </b>
+                : Active
+            </p>
+            <p>
+                <b>
+                    form
+                </b>
+                :
+                <span title="Codes:{https://fhir.kbv.de/CodeSystem/KBV_CS_SFHIR_KBV_DARREICHUNGSFORM KPG}">
+                    Kombipackung
+                </span>
+            </p>
+            <blockquote>
+                <p>
+                    <b>
+                        ingredient
+                    </b>
+                </p>
+                <p>
+                    <b>
+                        item
+                    </b>
+                    :
+                    <a href="#hcMedication-Kombipackung/NasenSpray">
+                        Medication: extension = Pharmaceutical / biologic product (product) (SNOMED CT#373873005)
+                    </a>
+                </p>
+            </blockquote>
+            <blockquote>
+                <p>
+                    <b>
+                        ingredient
+                    </b>
+                </p>
+                <p>
+                    <b>
+                        item
+                    </b>
+                    :
+                    <a href="#hcMedication-Kombipackung/Augentropfen">
+                        Medication: extension = Pharmaceutical / biologic product (product) (SNOMED CT#373873005)
+                    </a>
+                </p>
+            </blockquote>
+            <h3>
+                Batches
+            </h3>
+            <table class="grid">
+                <tr>
+                    <td style="display: none">
+                        -
+                    </td>
+                    <td>
+                        <b>
+                            LotNumber
+                        </b>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="display: none">
+                        *
+                    </td>
+                    <td>
+                        56498416854
+                    </td>
+                </tr>
+            </table>
+            <hr/>
+            <blockquote>
+                <p class="res-header-id">
+                    <b>
+                        Generated Narrative: Medication #Augentropfen
+                    </b>
+                </p>
+                <a name="Medication-Kombipackung/Augentropfen"/>
+                <a name="hcMedication-Kombipackung/Augentropfen"/>
+                <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                    <p style="margin-bottom: 0px"/>
+                    <p style="margin-bottom: 0px">
+                        Profil:
+                        <a href="https://gematik.de/fhir/ti/1.4.1/StructureDefinition-ti-medication-pharmaceutical-product-dgmp.html">
+                            TI Pharmaceutical Product Medication dgMP
+                        </a>
+                    </p>
+                </div>
+                <p>
+                    <b>
+                        Medication Type
+                    </b>
+                    :
+                    <a href="http://snomed.info/id/373873005">
+                        SNOMED CT: 373873005
+                    </a>
+                    (Pharmaceutical / biologic product (product))
+                </p>
+                <h3>
+                    Ingredients
+                </h3>
+                <table class="grid">
+                    <tr>
+                        <td style="display: none">
+                            -
+                        </td>
+                        <td>
+                            <b>
+                                Item[x]
+                            </b>
+                        </td>
+                        <td>
+                            <b>
+                                Strength
+                            </b>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="display: none">
+                            *
+                        </td>
+                        <td>
+                            <span title="Codes:{http://fhir.de/CodeSystem/bfarm/atc R01AC01}">
+                                Cromoglicinsäure
+                            </span>
+                        </td>
+                        <td>
+                            20 mg
+                            <span style="background: LightGoldenRodYellow">
+                                (Details: UCUM  codemg = 'mg')
+                            </span>
+                            /1 ml
+                            <span style="background: LightGoldenRodYellow">
+                                (Details: UCUM  codeml = 'ml')
+                            </span>
+                        </td>
+                    </tr>
+                </table>
+            </blockquote>
+            <hr/>
+            <blockquote>
+                <p class="res-header-id">
+                    <b>
+                        Generated Narrative: Medication #NasenSpray
+                    </b>
+                </p>
+                <a name="Medication-Kombipackung/NasenSpray"/>
+                <a name="hcMedication-Kombipackung/NasenSpray"/>
+                <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                    <p style="margin-bottom: 0px"/>
+                    <p style="margin-bottom: 0px">
+                        Profil:
+                        <a href="https://gematik.de/fhir/ti/1.4.1/StructureDefinition-ti-medication-pharmaceutical-product-dgmp.html">
+                            TI Pharmaceutical Product Medication dgMP
+                        </a>
+                    </p>
+                </div>
+                <p>
+                    <b>
+                        Medication Type
+                    </b>
+                    :
+                    <a href="http://snomed.info/id/373873005">
+                        SNOMED CT: 373873005
+                    </a>
+                    (Pharmaceutical / biologic product (product))
+                </p>
+                <h3>
+                    Ingredients
+                </h3>
+                <table class="grid">
+                    <tr>
+                        <td style="display: none">
+                            -
+                        </td>
+                        <td>
+                            <b>
+                                Item[x]
+                            </b>
+                        </td>
+                        <td>
+                            <b>
+                                Strength
+                            </b>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="display: none">
+                            *
+                        </td>
+                        <td>
+                            <span title="Codes:{http://fhir.de/CodeSystem/bfarm/atc R01AC01}">
+                                Cromoglicinsäure
+                            </span>
+                        </td>
+                        <td>
+                            2.8 mg
+                            <span style="background: LightGoldenRodYellow">
+                                (Details: UCUM  codemg = 'mg')
+                            </span>
+                            /1 Sprühstoß
+                            <span style="background: LightGoldenRodYellow">
+                                (Details: UCUM  code1 = '1')
+                            </span>
+                        </td>
+                    </tr>
+                </table>
+            </blockquote>
+        </div>
+    </text>
+    <contained>
+        <Medication>
+            <id value="Augentropfen"/>
+            <meta>
+                <profile value="https://gematik.de/fhir/ti/StructureDefinition/ti-medication-pharmaceutical-product-dgmp"/>
+            </meta>
+            <extension url="https://gematik.de/fhir/epa-medication/StructureDefinition/epa-medication-type-extension">
+                <valueCoding>
+                    <system value="http://snomed.info/sct"/>
+                    <code value="373873005"/>
+                    <display value="Pharmaceutical / biologic product (product)"/>
+                </valueCoding>
+            </extension>
+            <ingredient>
+                <itemCodeableConcept>
+                    <coding>
+                        <system value="http://fhir.de/CodeSystem/bfarm/atc"/>
+                        <version value="2026"/>
+                        <code value="R01AC01"/>
+                        <display value="Cromoglicinsäure"/>
+                    </coding>
+                </itemCodeableConcept>
+                <strength>
+                    <numerator>
+                        <value value="20"/>
+                        <unit value="mg"/>
+                        <system value="http://unitsofmeasure.org"/>
+                        <code value="mg"/>
+                    </numerator>
+                    <denominator>
+                        <value value="1"/>
+                        <unit value="ml"/>
+                        <system value="http://unitsofmeasure.org"/>
+                        <code value="ml"/>
+                    </denominator>
+                </strength>
+            </ingredient>
+        </Medication>
+    </contained>
+    <contained>
+        <Medication>
+            <id value="NasenSpray"/>
+            <meta>
+                <profile value="https://gematik.de/fhir/ti/StructureDefinition/ti-medication-pharmaceutical-product-dgmp"/>
+            </meta>
+            <extension url="https://gematik.de/fhir/epa-medication/StructureDefinition/epa-medication-type-extension">
+                <valueCoding>
+                    <system value="http://snomed.info/sct"/>
+                    <code value="373873005"/>
+                    <display value="Pharmaceutical / biologic product (product)"/>
+                </valueCoding>
+            </extension>
+            <ingredient>
+                <itemCodeableConcept>
+                    <coding>
+                        <system value="http://fhir.de/CodeSystem/bfarm/atc"/>
+                        <version value="2026"/>
+                        <code value="R01AC01"/>
+                        <display value="Cromoglicinsäure"/>
+                    </coding>
+                </itemCodeableConcept>
+                <strength>
+                    <numerator>
+                        <value value="2.8"/>
+                        <unit value="mg"/>
+                        <system value="http://unitsofmeasure.org"/>
+                        <code value="mg"/>
+                    </numerator>
+                    <denominator>
+                        <value value="1"/>
+                        <unit value="Sprühstoß"/>
+                        <system value="http://unitsofmeasure.org"/>
+                        <code value="1"/>
+                    </denominator>
+                </strength>
+            </ingredient>
+        </Medication>
+    </contained>
+    <extension url="https://gematik.de/fhir/epa-medication/StructureDefinition/medication-id-vaccine-extension">
+        <valueBoolean value="false"/>
+    </extension>
+    <extension url="https://gematik.de/fhir/epa-medication/StructureDefinition/drug-category-extension">
+        <valueCoding>
+            <system value="https://gematik.de/fhir/epa-medication/CodeSystem/epa-drug-category-cs"/>
+            <code value="00"/>
+            <display value="Arzneimittel oder in die Arzneimittelversorgung nach § 31 SGB V einbezogenes Produkt"/>
+        </valueCoding>
+    </extension>
+    <code>
+        <coding>
+            <system value="http://fhir.de/CodeSystem/ifa/pzn"/>
+            <code value="1746517"/>
+            <display value="CROMO-RATIOPHARM Kombipackung"/>
+        </coding>
+    </code>
+    <status value="active"/>
+    <form>
+        <coding>
+            <system value="https://fhir.kbv.de/CodeSystem/KBV_CS_SFHIR_KBV_DARREICHUNGSFORM"/>
+            <code value="KPG"/>
+        </coding>
+        <text value="Kombipackung"/>
+    </form>
+    <ingredient>
+        <itemReference>
+            <reference value="#NasenSpray"/>
+        </itemReference>
+    </ingredient>
+    <ingredient>
+        <itemReference>
+            <reference value="#Augentropfen"/>
+        </itemReference>
+    </ingredient>
+    <batch>
+        <lotNumber value="56498416854"/>
+    </batch>
+</Medication>
