@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OperationOutcome xmlns="http://hl7.org/fhir">
+    <id value="ExampleOperationAcceptError"/>
+    <text>
+        <status value="generated"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: OperationOutcome ExampleOperationAcceptError
+                </b>
+            </p>
+            <a name="ExampleOperationAcceptError"/>
+            <a name="hcExampleOperationAcceptError"/>
+            <h3>
+                Issues
+            </h3>
+            <table class="grid">
+                <tr>
+                    <td style="display: none">
+                        -
+                    </td>
+                    <td>
+                        <b>
+                            Severity
+                        </b>
+                    </td>
+                    <td>
+                        <b>
+                            Code
+                        </b>
+                    </td>
+                    <td>
+                        <b>
+                            Details
+                        </b>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="display: none">
+                        *
+                    </td>
+                    <td>
+                        Error
+                    </td>
+                    <td>
+                        Edit Version Conflict
+                    </td>
+                    <td>
+                        <span title="Codes:">
+                            Task has invalid status draft
+                        </span>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </text>
+    <issue>
+        <severity value="error"/>
+        <code value="conflict"/>
+        <details>
+            <text value="Task has invalid status draft"/>
+        </details>
+    </issue>
+</OperationOutcome>

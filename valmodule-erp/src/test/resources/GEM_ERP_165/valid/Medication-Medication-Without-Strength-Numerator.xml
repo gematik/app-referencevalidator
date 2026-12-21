@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Medication xmlns="http://hl7.org/fhir">
+    <id value="Medication-Without-Strength-Numerator"/>
+    <meta>
+        <profile value="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_Medication|1.6"/>
+    </meta>
+    <text>
+        <status value="generated"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: Medication Medication-Without-Strength-Numerator
+                </b>
+            </p>
+            <a name="Medication-Without-Strength-Numerator"/>
+            <a name="hcMedication-Without-Strength-Numerator"/>
+            <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                <p style="margin-bottom: 0px"/>
+                <p style="margin-bottom: 0px">
+                    Profil:
+                    <a href="StructureDefinition-GEM-ERP-PR-Medication.html">
+                        Medikament zur Ausgabe des Rezepts
+                    </a>
+                    version: 1.6.5
+                </p>
+            </div>
+            <p>
+                <b>
+                    code
+                </b>
+                :
+                <span title="Codes:">
+                    Infusion bestehend aus 85mg Doxorubicin aufgeloest zur Verabreichung in 250ml 5-%iger (50 mg/ml) Glucose-Infusionsloesung
+                </span>
+            </p>
+            <p>
+                <b>
+                    form
+                </b>
+                :
+                <span title="Codes:{http://standardterms.edqm.eu 11210000}">
+                    Solution for infusion
+                </span>
+            </p>
+            <p>
+                <b style="color: maroon">
+                    Exception Generating Narrative: Cannot invoke "String.equals(Object)" because the return value of "org.hl7.fhir.services.renderers.utils.ResourceWrapper.primitiveValue(String)" is null
+                </b>
+            </p>
+        </div>
+    </text>
+    <code>
+        <text value="Infusion bestehend aus 85mg Doxorubicin aufgeloest zur Verabreichung in 250ml 5-%iger (50 mg/ml) Glucose-Infusionsloesung"/>
+    </code>
+    <form>
+        <coding>
+            <system value="http://standardterms.edqm.eu"/>
+            <code value="11210000"/>
+            <display value="Solution for infusion"/>
+        </coding>
+    </form>
+    <ingredient>
+        <itemCodeableConcept>
+            <coding>
+                <system value="http://fhir.de/CodeSystem/bfarm/atc"/>
+                <version value="2026"/>
+                <code value="L01DB01"/>
+                <display value="Doxorubicin"/>
+            </coding>
+        </itemCodeableConcept>
+        <isActive value="true"/>
+        <strength>
+            <numerator>
+                <value>
+                    <extension url="http://hl7.org/fhir/StructureDefinition/data-absent-reason">
+                        <valueCode value="unknown"/>
+                    </extension>
+                </value>
+                <system>
+                    <extension url="http://hl7.org/fhir/StructureDefinition/data-absent-reason">
+                        <valueCode value="unknown"/>
+                    </extension>
+                </system>
+                <code>
+                    <extension url="http://hl7.org/fhir/StructureDefinition/data-absent-reason">
+                        <valueCode value="unknown"/>
+                    </extension>
+                </code>
+            </numerator>
+            <denominator>
+                <value value="1"/>
+            </denominator>
+        </strength>
+    </ingredient>
+</Medication>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Binary xmlns="http://hl7.org/fhir">
+    <id value="PrescriptionBinaryWithMeta"/>
+    <meta>
+        <profile value="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_Binary|1.6"/>
+    </meta>
+    <contentType value="application/pkcs7-mime"/>
+    <data value="dGhpcyBibG9iIGlzIHNuaXBwZWQ="/>
+</Binary>

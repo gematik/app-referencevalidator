@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MedicationDispense xmlns="http://hl7.org/fhir">
+    <id value="Example-MedicationDispense-Dosage-comb-interval"/>
+    <meta>
+        <profile value="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_MedicationDispense|1.6"/>
+    </meta>
+    <text>
+        <status value="extensions"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: MedicationDispense Example-MedicationDispense-Dosage-comb-interval
+                </b>
+            </p>
+            <a name="Example-MedicationDispense-Dosage-comb-interval"/>
+            <a name="hcExample-MedicationDispense-Dosage-comb-interval"/>
+            <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                <p style="margin-bottom: 0px"/>
+                <p style="margin-bottom: 0px">
+                    Profil:
+                    <a href="StructureDefinition-GEM-ERP-PR-MedicationDispense.html">
+                        Dispensierung eines E-Rezepts
+                    </a>
+                    version: 1.6.5
+                </p>
+            </div>
+            <p>
+                <b>
+                    R5: Full representation of the dosage instructions (new)
+                </b>
+                :
+            </p>
+            <div>
+                <p>
+                    alle 2 Tage: 08:00 Uhr — je 1 Stück; 18:00 Uhr — je 2 Stück
+                </p>
+            </div>
+            <blockquote>
+                <p>
+                    <b>
+                        Generated Dosage Instructions Meta
+                    </b>
+                </p>
+                <ul>
+                    <li>
+                        algorithmVersion: 1.0.1
+                    </li>
+                    <li>
+                        language: de-DE
+                    </li>
+                </ul>
+            </blockquote>
+            <p>
+                <b>
+                    identifier
+                </b>
+                :
+                <code>
+                    https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_PrescriptionId
+                </code>
+                /160.000.033.491.280.78
+            </p>
+            <p>
+                <b>
+                    status
+                </b>
+                : Completed
+            </p>
+            <p>
+                <b>
+                    medication
+                </b>
+                :
+                <a href="Medication-SumatripanMedication.html">
+                    Medication Sumatriptan-1a Pharma 100 mg Tabletten
+                </a>
+            </p>
+            <p>
+                <b>
+                    subject
+                </b>
+                : Identifier: NamingSystemKVID/X123456789
+            </p>
+            <h3>
+                Performers
+            </h3>
+            <table class="grid">
+                <tr>
+                    <td style="display: none">
+                        -
+                    </td>
+                    <td>
+                        <b>
+                            Actor
+                        </b>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="display: none">
+                        *
+                    </td>
+                    <td>
+                        Identifier:
+                        <code>
+                            https://gematik.de/fhir/sid/telematik-id
+                        </code>
+                        /3-SMC-B-Testkarte-883110000095957
+                    </td>
+                </tr>
+            </table>
+            <p>
+                <b>
+                    whenHandedOver
+                </b>
+                : 2026-07-01
+            </p>
+            <blockquote>
+                <p>
+                    <b>
+                        dosageInstruction
+                    </b>
+                </p>
+                <p>
+                    <b>
+                        timing
+                    </b>
+                    : Once per 2 days
+                </p>
+                <h3>
+                    DoseAndRates
+                </h3>
+                <table class="grid">
+                    <tr>
+                        <td style="display: none">
+                            -
+                        </td>
+                        <td>
+                            <b>
+                                Dose[x]
+                            </b>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="display: none">
+                            *
+                        </td>
+                        <td>
+                            1 Stück
+                            <span style="background: LightGoldenRodYellow">
+                                (Details: KBV_CS_SFHIR_BMP_DOSIEREINHEIT  code1 = '1')
+                            </span>
+                        </td>
+                    </tr>
+                </table>
+            </blockquote>
+            <blockquote>
+                <p>
+                    <b>
+                        dosageInstruction
+                    </b>
+                </p>
+                <p>
+                    <b>
+                        timing
+                    </b>
+                    : Once per 2 days
+                </p>
+                <h3>
+                    DoseAndRates
+                </h3>
+                <table class="grid">
+                    <tr>
+                        <td style="display: none">
+                            -
+                        </td>
+                        <td>
+                            <b>
+                                Dose[x]
+                            </b>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="display: none">
+                            *
+                        </td>
+                        <td>
+                            2 Stück
+                            <span style="background: LightGoldenRodYellow">
+                                (Details: KBV_CS_SFHIR_BMP_DOSIEREINHEIT  code1 = '1')
+                            </span>
+                        </td>
+                    </tr>
+                </table>
+            </blockquote>
+        </div>
+    </text>
+    <extension url="http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationDispense.renderedDosageInstruction">
+        <valueMarkdown value="alle 2 Tage: 08:00 Uhr — je 1 Stück; 18:00 Uhr — je 2 Stück"/>
+    </extension>
+    <extension url="http://ig.fhir.de/igs/medication/StructureDefinition/GeneratedDosageInstructionsMeta">
+        <extension url="algorithmVersion">
+            <valueString value="1.0.1"/>
+        </extension>
+        <extension url="language">
+            <valueCode value="de-DE"/>
+        </extension>
+    </extension>
+    <identifier>
+        <system value="https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_PrescriptionId"/>
+        <value value="160.000.033.491.280.78"/>
+    </identifier>
+    <status value="completed"/>
+    <medicationReference>
+        <reference value="Medication/SumatripanMedication"/>
+    </medicationReference>
+    <subject>
+        <identifier>
+            <system value="http://fhir.de/sid/gkv/kvid-10"/>
+            <value value="X123456789"/>
+        </identifier>
+    </subject>
+    <performer>
+        <actor>
+            <identifier>
+                <system value="https://gematik.de/fhir/sid/telematik-id"/>
+                <value value="3-SMC-B-Testkarte-883110000095957"/>
+            </identifier>
+        </actor>
+    </performer>
+    <whenHandedOver value="2027-07-01"/>
+    <dosageInstruction>
+        <timing>
+            <repeat>
+                <frequency value="1"/>
+                <period value="2"/>
+                <periodUnit value="d"/>
+                <timeOfDay value="08:00:00"/>
+            </repeat>
+        </timing>
+        <doseAndRate>
+            <doseQuantity>
+                <value value="1"/>
+                <unit value="Stück"/>
+                <system value="https://fhir.kbv.de/CodeSystem/KBV_CS_SFHIR_BMP_DOSIEREINHEIT"/>
+                <code value="1"/>
+            </doseQuantity>
+        </doseAndRate>
+    </dosageInstruction>
+    <dosageInstruction>
+        <timing>
+            <repeat>
+                <frequency value="1"/>
+                <period value="2"/>
+                <periodUnit value="d"/>
+                <timeOfDay value="18:00:00"/>
+            </repeat>
+        </timing>
+        <doseAndRate>
+            <doseQuantity>
+                <value value="2"/>
+                <unit value="Stück"/>
+                <system value="https://fhir.kbv.de/CodeSystem/KBV_CS_SFHIR_BMP_DOSIEREINHEIT"/>
+                <code value="1"/>
+            </doseQuantity>
+        </doseAndRate>
+    </dosageInstruction>
+</MedicationDispense>

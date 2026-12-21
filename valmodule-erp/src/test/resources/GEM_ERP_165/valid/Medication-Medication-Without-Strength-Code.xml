@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Medication xmlns="http://hl7.org/fhir">
+    <id value="Medication-Without-Strength-Code"/>
+    <meta>
+        <profile value="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_Medication|1.6"/>
+    </meta>
+    <text>
+        <status value="generated"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: Medication Medication-Without-Strength-Code
+                </b>
+            </p>
+            <a name="Medication-Without-Strength-Code"/>
+            <a name="hcMedication-Without-Strength-Code"/>
+            <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                <p style="margin-bottom: 0px"/>
+                <p style="margin-bottom: 0px">
+                    Profil:
+                    <a href="StructureDefinition-GEM-ERP-PR-Medication.html">
+                        Medikament zur Ausgabe des Rezepts
+                    </a>
+                    version: 1.6.5
+                </p>
+            </div>
+            <p>
+                <b>
+                    code
+                </b>
+                :
+                <span title="Codes:">
+                    Infusion bestehend aus 85mg Doxorubicin aufgeloest zur Verabreichung in 250ml 5-%iger (50 mg/ml) Glucose-Infusionsloesung
+                </span>
+            </p>
+            <p>
+                <b>
+                    form
+                </b>
+                :
+                <span title="Codes:{http://standardterms.edqm.eu 11210000}">
+                    Solution for infusion
+                </span>
+            </p>
+            <h3>
+                Ingredients
+            </h3>
+            <table class="grid">
+                <tr>
+                    <td style="display: none">
+                        -
+                    </td>
+                    <td>
+                        <b>
+                            Item[x]
+                        </b>
+                    </td>
+                    <td>
+                        <b>
+                            IsActive
+                        </b>
+                    </td>
+                    <td>
+                        <b>
+                            Strength
+                        </b>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="display: none">
+                        *
+                    </td>
+                    <td>
+                        <span title="Codes:{http://fhir.de/CodeSystem/bfarm/atc L01DB01}">
+                            Doxorubicin
+                        </span>
+                    </td>
+                    <td>
+                        true
+                    </td>
+                    <td>
+                        85 mg/250 Milliliter
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </text>
+    <code>
+        <text value="Infusion bestehend aus 85mg Doxorubicin aufgeloest zur Verabreichung in 250ml 5-%iger (50 mg/ml) Glucose-Infusionsloesung"/>
+    </code>
+    <form>
+        <coding>
+            <system value="http://standardterms.edqm.eu"/>
+            <code value="11210000"/>
+            <display value="Solution for infusion"/>
+        </coding>
+    </form>
+    <ingredient>
+        <itemCodeableConcept>
+            <coding>
+                <system value="http://fhir.de/CodeSystem/bfarm/atc"/>
+                <version value="2026"/>
+                <code value="L01DB01"/>
+                <display value="Doxorubicin"/>
+            </coding>
+        </itemCodeableConcept>
+        <isActive value="true"/>
+        <strength>
+            <numerator>
+                <value value="85"/>
+                <unit value="mg"/>
+            </numerator>
+            <denominator>
+                <value value="250"/>
+                <unit value="Milliliter"/>
+            </denominator>
+        </strength>
+    </ingredient>
+</Medication>

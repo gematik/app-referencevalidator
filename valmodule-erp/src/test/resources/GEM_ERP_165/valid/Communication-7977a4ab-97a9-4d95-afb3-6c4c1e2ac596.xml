@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Communication xmlns="http://hl7.org/fhir">
+    <id value="7977a4ab-97a9-4d95-afb3-6c4c1e2ac596"/>
+    <meta>
+        <profile value="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_PR_Communication_Reply|1.6"/>
+        <tag>
+            <display value="Reply from Pharmacy to Patient"/>
+        </tag>
+        <tag>
+            <display value="Communication message sent by pharmacy to patient in response to a previous Task-related message"/>
+        </tag>
+    </meta>
+    <text>
+        <status value="extensions"/>
+        <div xmlns="http://www.w3.org/1999/xhtml">
+            <p class="res-header-id">
+                <b>
+                    Generated Narrative: Communication 7977a4ab-97a9-4d95-afb3-6c4c1e2ac596
+                </b>
+            </p>
+            <a name="7977a4ab-97a9-4d95-afb3-6c4c1e2ac596"/>
+            <a name="hc7977a4ab-97a9-4d95-afb3-6c4c1e2ac596"/>
+            <div style="display: inline-block; background-color: #fbffeb; padding: 6px; margin: 4px; border: 1px solid #8da1b4; border-radius: 5px; line-height: 60%">
+                <p style="margin-bottom: 0px"/>
+                <p style="margin-bottom: 0px">
+                    Profil:
+                    <a href="StructureDefinition-GEM-ERP-PR-Communication-Reply.html">
+                        Antwort vom Leistungserbringer an den Patienten
+                    </a>
+                    version: 1.6.5
+                </p>
+                <p style="margin-bottom: 0px">
+                    Tags: ,
+                </p>
+            </div>
+            <p>
+                <b>
+                    basedOn
+                </b>
+                :
+                <a href="Task-607255ed-ce41-47fc-aad3-cfce1c39963f.html">
+                    Task: extension = Flowtype für Apothekenpflichtige Arzneimittel (CodeSystem der Flowtypen#160),2026-07-01,2026-07-01; identifier = https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_PrescriptionId#160.000.033.491.280.78,https://gematik.de/fhir/erp/NamingSystem/GEM_ERP_NS_AccessCode#777bea0e13cc9c42ceec14aec3ddee2263325dc2c6c699db115f58fe423607ea; status = ready; intent = order; authoredOn = 2026-07-01 15:29:00+0000; lastModified = 2026-07-01 16:44:00+0000; performerType = Öffentliche Apotheke
+                </a>
+            </p>
+            <p>
+                <b>
+                    status
+                </b>
+                : Unknown
+            </p>
+            <p>
+                <b>
+                    sent
+                </b>
+                : 2026-07-01 15:29:00+0000
+            </p>
+            <p>
+                <b>
+                    recipient
+                </b>
+                : Identifier: NamingSystemKVID/X234567890
+            </p>
+            <p>
+                <b>
+                    sender
+                </b>
+                : Identifier:
+                <code>
+                    https://gematik.de/fhir/sid/telematik-id
+                </code>
+                /3-04.2.0000315000.391
+            </p>
+            <blockquote>
+                <p>
+                    <b>
+                        payload
+                    </b>
+                </p>
+                <p>
+                    <b>
+                        GEM_ERP_EX_AvailabilityState
+                    </b>
+                    :
+                    <a href="CodeSystem-GEM-ERP-CS-AvailabilityStatus.html#GEM-ERP-CS-AvailabilityStatus-20">
+                        CodeSystem des Verfügbarkeitsstatus: 20
+                    </a>
+                    (noch Heute verfügbar)
+                </p>
+                <blockquote>
+                    <p>
+                        <b>
+                            GEM_ERP_EX_SupplyOptionsType
+                        </b>
+                    </p>
+                    <ul>
+                        <li>
+                            delivery: true
+                        </li>
+                        <li>
+                            onPremise: true
+                        </li>
+                        <li>
+                            shipment: false
+                        </li>
+                    </ul>
+                </blockquote>
+                <p>
+                    <b>
+                        content
+                    </b>
+                    : Eisern
+                </p>
+            </blockquote>
+        </div>
+    </text>
+    <basedOn>
+        <reference value="Task/607255ed-ce41-47fc-aad3-cfce1c39963f"/>
+    </basedOn>
+    <status value="unknown"/>
+    <sent value="2027-07-01T15:29:00.434+00:00"/>
+    <recipient>
+        <identifier>
+            <system value="http://fhir.de/sid/gkv/kvid-10"/>
+            <value value="X234567890"/>
+        </identifier>
+    </recipient>
+    <sender>
+        <identifier>
+            <system value="https://gematik.de/fhir/sid/telematik-id"/>
+            <value value="3-04.2.0000315000.391"/>
+        </identifier>
+    </sender>
+    <payload>
+        <extension url="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_EX_AvailabilityState">
+            <valueCoding>
+                <system value="https://gematik.de/fhir/erp/CodeSystem/GEM_ERP_CS_AvailabilityStatus"/>
+                <code value="20"/>
+            </valueCoding>
+        </extension>
+        <extension url="https://gematik.de/fhir/erp/StructureDefinition/GEM_ERP_EX_SupplyOptionsType">
+            <extension url="delivery">
+                <valueBoolean value="true"/>
+            </extension>
+            <extension url="onPremise">
+                <valueBoolean value="true"/>
+            </extension>
+            <extension url="shipment">
+                <valueBoolean value="false"/>
+            </extension>
+        </extension>
+        <contentString value="Eisern"/>
+    </payload>
+</Communication>
